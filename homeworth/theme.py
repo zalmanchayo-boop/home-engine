@@ -27,14 +27,17 @@ body {{
 a {{ color: inherit; }}
 button, input {{ font: inherit; color: inherit; }}
 :focus-visible {{ outline: 2px solid var(--accent); outline-offset: 3px; }}
-h1, h2, .brand b, .yours {{
+h1, h2, .brand b, .yours, .num, .reward, .verdict, .flow b, .card .who {{
   font-family: var(--display);
-  font-weight: 600;
+  font-weight: 400;
+  font-style: normal;
   letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums lining-nums;
   color: var(--navy);
 }}
-h1 {{ font-size: clamp(34px, 5vw, 52px); line-height: 1.05; margin: 6px 0 14px; }}
-h2 {{ font-size: 28px; line-height: 1.1; margin: 0; }}
+h1 {{ font-size: clamp(34px, 5vw, 52px); line-height: 1.02; margin: 6px 0 14px; }}
+h2 {{ font-size: 30px; line-height: 1.05; margin: 0; }}
 
 .top {{
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -71,20 +74,15 @@ h2 {{ font-size: 28px; line-height: 1.1; margin: 0; }}
 }}
 .card {{ padding: 16px 16px 18px; display: flex; flex-direction: column; }}
 .card .actions {{ margin-top: auto; padding-top: 8px; }}
-.card .who {{ font-weight: 700; font-size: 20px; margin: 8px 0 2px; color: var(--navy); font-family: var(--display); }}
+.card .who {{ font-size: 26px; margin: 8px 0 2px; }}
 .module {{ padding: 18px 18px 16px; margin: 12px 0; }}
 .num {{
-  font-family: var(--sans);
-  font-weight: 700;
-  font-size: clamp(32px, 5vw, 44px);
-  letter-spacing: -0.03em;
+  font-size: clamp(34px, 5vw, 48px);
   line-height: 1;
   margin: 4px 0;
-  color: var(--navy);
-  font-variant-numeric: tabular-nums lining-nums;
 }}
-.num.mid {{ font-size: clamp(26px, 4vw, 32px); }}
-.yours {{ font-size: clamp(40px, 8vw, 64px); line-height: .95; margin: 0 0 4px; }}
+.num.mid {{ font-size: clamp(28px, 4vw, 36px); line-height: 1.02; }}
+.yours {{ font-size: clamp(44px, 8vw, 68px); line-height: 1; margin: 0; }}
 
 .meter, .timeline {{
   display: flex; height: 22px; border-radius: 999px; overflow: hidden;
@@ -100,9 +98,11 @@ h2 {{ font-size: 28px; line-height: 1.1; margin: 0; }}
 .pair {{ grid-template-columns: 1fr 1fr; }}
 .quad {{ grid-template-columns: repeat(4, 1fr); }}
 .flow {{ grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; }}
-.pair b, .quad b, .flow b, .quad b {{
-  display: block; font-variant-numeric: tabular-nums; color: var(--navy); font-size: 20px;
+.quad b {{
+  display: block; font-family: var(--sans); font-weight: 600; font-size: 20px;
+  font-variant-numeric: tabular-nums lining-nums; color: var(--navy); letter-spacing: 0;
 }}
+.flow b {{ display: block; font-size: clamp(22px, 3vw, 28px); line-height: 1.05; }}
 .quad span, .flow .eyebrow {{ display: block; }}
 .arrow {{ color: var(--gold-ink); font-size: 22px; text-align: center; }}
 
@@ -110,13 +110,13 @@ h2 {{ font-size: 28px; line-height: 1.1; margin: 0; }}
 .reward {{
   margin: 0; background: var(--accent-soft); color: var(--navy);
   border-radius: 16px; padding: 12px 14px;
-  font-family: var(--display); font-size: 26px; line-height: 1.05;
+  font-size: 26px; line-height: 1.05;
 }}
 .reward.gold {{ background: var(--gold-soft); color: var(--navy); }}
 .verdict {{
   margin: 12px 0; padding: 14px 16px; border-radius: 16px;
   background: var(--navy); color: var(--paper);
-  font-family: var(--display); font-size: 28px; line-height: 1.15;
+  font-size: 28px; line-height: 1.08;
 }}
 .goldchip {{
   display: inline-flex; align-items: center; border-radius: 999px;
@@ -181,6 +181,7 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
   background: var(--card); border-radius: 18px; overflow: hidden;
   border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(45,58,80,.08);
 }}
+.mail table {{ width: 100%; border-collapse: collapse; }}
 .mail a.cta {{ border-radius: 999px; }}
 
 .hw-haptic {{

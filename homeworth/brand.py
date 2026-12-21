@@ -37,13 +37,13 @@ BRAND: dict = {
         "cream": "#f9f7f1",
     },
     "fonts": {
-        "display": "Source Serif 4",
-        "sans": "Source Sans 3",
-        "display_stack": '"Source Serif 4", Georgia, "Times New Roman", serif',
-        "sans_stack": '"Source Sans 3", "Segoe UI", sans-serif',
+        "display": "Instrument Serif",
+        "sans": "Geist",
+        "display_stack": '"Instrument Serif", Georgia, "Times New Roman", serif',
+        "sans_stack": '"Geist", system-ui, -apple-system, sans-serif',
         "stylesheet": (
-            "https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700"
-            "&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap"
+            "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700"
+            "&family=Instrument+Serif:ital@0;1&display=swap"
         ),
     },
     "advisor": {

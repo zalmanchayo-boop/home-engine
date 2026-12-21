@@ -198,37 +198,39 @@ def email_inner(homeowner: dict, report_href: str, month_label: str) -> str:
     colors = BRAND["colors"]
     advisor = BRAND["advisor"]
     lender = BRAND["lender"]
+    serif = BRAND["fonts"]["display_stack"].replace('"', "'")
+    sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
     pills = ("Net Equity", "Payoff Power", "Rate & PMI Check")
     pill_html = "".join(
         f'<span style="display:inline-block;margin:4px 6px 0 0;padding:8px 12px;border-radius:999px;'
         f'border:1px solid {colors["gold"]};background:{colors["card"]};color:{colors["gold_ink"]};'
-        f'font-family:\'Source Sans 3\',sans-serif;font-size:13px;font-weight:600;">{esc(label)}</span>'
+        f'font-family:{sans};font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;">{esc(label)}</span>'
         for label in pills
     )
     return f"""<div class="mail">
-<table role="presentation" style="background:{colors["card"]};border-collapse:collapse;">
+<table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border-collapse:collapse;">
   <tr><td style="background:{colors["navy"]};padding:22px 28px;">
-    <div style="font-family:'Source Serif 4',Georgia,serif;font-size:32px;color:{colors["paper"]};letter-spacing:-.03em;">{esc(BRAND["product_name"])}</div>
-    <div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:{colors["gold"]};color:{colors["navy"]};font-family:'Source Sans 3',sans-serif;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">{esc(month_label)}</div>
+    <div style="font-family:{serif};font-weight:400;font-size:34px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;font-variant-numeric:tabular-nums;">{esc(BRAND["product_name"])}</div>
+    <div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:{colors["gold"]};color:{colors["navy"]};font-family:{sans};font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">{esc(month_label)}</div>
   </td></tr>
-  <tr><td style="padding:26px 28px 8px;font-family:'Source Serif 4',Georgia,serif;color:{colors["navy"]};">
-    <p style="margin:0 0 6px;font-family:'Source Sans 3',sans-serif;font-size:14px;color:{colors["muted"]};">{esc(full_address(homeowner))}</p>
-    <h1 style="font-weight:600;font-size:32px;line-height:1.1;letter-spacing:-.03em;margin:0;">Your {esc(month_label)} equity check-in is ready</h1>
+  <tr><td style="padding:26px 28px 8px;color:{colors["navy"]};">
+    <p style="margin:0 0 6px;font-family:{sans};font-size:14px;color:{colors["muted"]};">{esc(full_address(homeowner))}</p>
+    <h1 style="font-family:{serif};font-weight:400;font-size:34px;line-height:1.05;letter-spacing:-.03em;margin:0;font-variant-numeric:tabular-nums;">Your {esc(month_label)} equity check-in is ready</h1>
   </td></tr>
   <tr><td style="padding:16px 28px 8px;">
     <table role="presentation" style="width:100%;background:{colors["paper_deep"]};border:1px solid {colors["line"]};border-radius:18px;">
-      <tr><td style="padding:18px 18px 16px;font-family:'Source Sans 3',sans-serif;">
+      <tr><td style="padding:18px 18px 16px;font-family:{sans};">
         <div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold_ink"]};font-weight:700;">Locked estimate</div>
         <div style="margin-top:8px;">{pill_html}</div>
       </td></tr>
     </table>
   </td></tr>
   <tr><td style="padding:18px 28px 8px;">
-    <a class="cta" href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:'Source Sans 3',sans-serif;font-weight:700;font-size:16px;padding:14px 22px;border-radius:999px;">Unlock My Home Report</a>
+    <a class="cta" href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:16px;padding:14px 22px;border-radius:999px;">Unlock My Home Report</a>
   </td></tr>
   <tr><td style="padding:18px 28px 12px;" data-region="advisor">
-    <div style="font-family:'Source Sans 3',sans-serif;font-size:14px;color:{colors["ink_soft"]};line-height:1.45;border-top:1px solid {colors["line"]};padding-top:14px;">
-      <strong style="font-family:'Source Serif 4',Georgia,serif;font-size:22px;color:{colors["navy"]};font-weight:600;">{esc(advisor["name"])}</strong><br>
+    <div style="font-family:{sans};font-size:14px;color:{colors["ink_soft"]};line-height:1.45;border-top:1px solid {colors["line"]};padding-top:14px;">
+      <strong style="font-family:{serif};font-size:26px;line-height:1.05;letter-spacing:-.02em;color:{colors["navy"]};font-weight:400;">{esc(advisor["name"])}</strong><br>
       {esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}<br>
       {esc(lender["legal_name"])} · NMLS #{esc(lender["nmls"])}<br>
       {esc(lender["equal_housing"])}
@@ -236,8 +238,8 @@ def email_inner(homeowner: dict, report_href: str, month_label: str) -> str:
     <span data-region-end="advisor"></span>
   </td></tr>
   <tr><td style="padding:8px 28px 22px;background:{colors["paper"]};" data-region="compliance">
-    <p style="font-family:'Source Sans 3',sans-serif;font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">Estimate. {esc(BRAND["compliance"]["body"])}</p>
-    <p style="font-family:'Source Sans 3',sans-serif;font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
+    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">Estimate. {esc(BRAND["compliance"]["body"])}</p>
+    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
       {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
       {esc(lender["legal_name"])}, NMLS #{esc(lender["nmls"])}<br>
       {esc(lender["equal_housing"])}
