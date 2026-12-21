@@ -29,3 +29,8 @@ class LivePropertyDataProvider(PropertyDataProvider):
             detail.source = "live-stub+demo"
             detail.notes = (detail.notes or "") + " (API key present; live mapping not yet wired)"
         return detail
+
+    def estimate_value(self, *, property_key: str, address: Optional[str] = None):
+        # Phase 2: RentCast (or similar) AVM using self.api_key.
+        # Phase 1 makes no paid call and serves the demo catalog.
+        return self._fallback.estimate_value(property_key=property_key, address=address)

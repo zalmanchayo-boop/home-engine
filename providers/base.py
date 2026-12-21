@@ -20,6 +20,22 @@ class ListingSuggestion:
 
 
 @dataclass
+class PropertyValuation:
+    """AVM-style value estimate. Phase 1 returns sample figures; Phase 2 may call a paid API."""
+
+    property_key: str
+    address: str
+    value: float
+    value_low: float
+    value_high: float
+    source: str
+    confidence: Optional[str] = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
 class ListingDetail:
     source: str
     address: str
@@ -51,3 +67,11 @@ class PropertyDataProvider(ABC):
     @abstractmethod
     def lookup(self, *, address: Optional[str] = None, id: Optional[str] = None) -> Optional[ListingDetail]:
         ...
+
+    def estimate_value(self, *, property_key: str, address: Optional[str] = None) -> Optional[PropertyValuation]:
+        """Monthly value estimate for one property. Default: no live call and no value.
+
+        HomeWorth calls this only on a monthly cache miss. Paid AVM providers belong here
+        in a later phase; this default makes no network request.
+        """
+        return None
