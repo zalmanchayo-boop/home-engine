@@ -12,31 +12,38 @@ BRAND: dict = {
     "tagline": "Your home equity, updated each month.",
     "short_description": "A monthly estimate of home value, loan balance, and equity.",
     "colors": {
-        "ink": "#1C1915",
-        "ink_soft": "#3F3830",
-        "paper": "#F3EEE6",
-        "paper_deep": "#E6DDD0",
-        "card": "#FCFAF6",
-        "accent": "#C45C26",
-        "accent_dark": "#8C3E16",
-        "accent_soft": "#F6E4D6",
-        "sage": "#245C49",
-        "sage_soft": "#E4F0EA",
-        "line": "#E3D8C8",
-        "muted": "#6F665C",
-        "warn": "#8A5A12",
-        "warn_soft": "#F8EEDA",
-        "bad": "#8C3A2F",
-        "cream": "#FBF6EE",
+        "ink": "#212c33",
+        "ink_soft": "#465660",
+        "navy": "#2d3a50",
+        "navy_deep": "#0d1018",
+        "paper": "#f9f7f1",
+        "paper_deep": "#f1ede2",
+        "band": "#f2eee6",
+        "card": "#ffffff",
+        "accent": "#055AC0",
+        "accent_dark": "#2d3a50",
+        "accent_soft": "#e7f0fb",
+        "gold": "#d8b579",
+        "gold_soft": "#e5cfa0",
+        "gold_ink": "#9f8451",
+        "sage": "#d8b579",
+        "sage_soft": "#f6edd9",
+        "line": "#e2ddd2",
+        "line_strong": "#c0baad",
+        "muted": "#465660",
+        "warn": "#9f8451",
+        "warn_soft": "#f6edd9",
+        "bad": "#7a3b32",
+        "cream": "#f9f7f1",
     },
     "fonts": {
-        "display": "Fraunces",
-        "sans": "Outfit",
-        "display_stack": '"Fraunces", "Iowan Old Style", Georgia, serif',
-        "sans_stack": '"Outfit", "Avenir Next", "Segoe UI", sans-serif',
+        "display": "Source Serif 4",
+        "sans": "Source Sans 3",
+        "display_stack": '"Source Serif 4", Georgia, "Times New Roman", serif',
+        "sans_stack": '"Source Sans 3", "Segoe UI", sans-serif',
         "stylesheet": (
-            "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,460;9..144,560"
-            "&family=Outfit:wght@400;500;600&display=swap"
+            "https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700"
+            "&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap"
         ),
     },
     "advisor": {
@@ -52,16 +59,13 @@ BRAND: dict = {
         "equal_housing": "Equal Housing Lender",
     },
     "compliance": {
-        "body": (
-            "HomeWorth shows estimates and illustrations only. Home values, remaining balances, "
-            "equity, payments, and scenarios are not appraisals, inspections, or commitments to lend. "
-            "A lending decision requires a complete application. Rates and costs can change."
-        ),
+        "body": "Estimates only. Not an appraisal or a commitment to lend.",
     },
     "ctas": (
-        {"intent": "explore_heloc", "label": "Explore a HELOC"},
-        {"intent": "check_refi", "label": "Check Refi Options"},
-        {"intent": "ask_question", "label": "Ask Zalman a Question"},
+        {"intent": "explore_heloc", "label": "Explore HELOC"},
+        {"intent": "drop_pmi", "label": "Drop PMI"},
+        {"intent": "check_refi", "label": "Check Refi"},
+        {"intent": "ask_question", "label": "Ask Zalman"},
     ),
 }
 
@@ -79,10 +83,4 @@ def advisor_lines() -> list[str]:
 
 
 def cta_message(intent: str, first_name: str) -> str:
-    name = first_name or "this homeowner"
-    messages = {
-        "explore_heloc": f"Saved. This demo recorded that {name} wants to explore a HELOC. Nothing was emailed or texted.",
-        "check_refi": f"Saved. This demo recorded that {name} wants to check refinance options. Nothing was emailed or texted.",
-        "ask_question": f"Saved. This demo recorded a question for the loan officer from {name}. Nothing was emailed or texted.",
-    }
-    return messages.get(intent, "Saved. Nothing was emailed or texted.")
+    return "Saved. Nothing was emailed or texted."

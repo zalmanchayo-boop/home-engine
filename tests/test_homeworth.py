@@ -131,6 +131,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report["homeowner"]["note_rate"], 7.375)
         self.assertIn("less in principal and interest", report["refi"]["note"])
 
+    def test_value_vote_scales_the_cached_figure(self):
+        report = self._report("high_equity_low_rate", Assumptions(value_vote="too_low"))
+        self.assertAlmostEqual(report["figures"]["value"], 2_150_000 * 1.05, delta=1)
+        self.assertAlmostEqual(report["figures"]["equity"], report["figures"]["value"] - report["figures"]["balance"], places=2)
+        spot = self._report("high_equity_low_rate", Assumptions(value_vote="spot_on"))
+        self.assertEqual(spot["figures"]["value"], 2_150_000)
+
     def test_extra_payment_changes_interest_saved(self):
         baseline = self._report("high_equity_low_rate")
         extra = self._report("high_equity_low_rate", Assumptions(extra_monthly=400))
@@ -242,7 +249,7 @@ class PageTests(unittest.TestCase):
         token = by_scenario("high_equity_low_rate")["token"]
         page = self.client.get(f"/digest-demo/email/{token}")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("Reveal My Home Equity Report", page.text)
+        self.assertIn("Unlock My Home Report", page.text)
         self.assertIn(f"/d/{token}?src=email", page.text)
         self.assertIn("HomeWorth", page.text)
         self.assertNotIn("$2,150,000", page.text)
@@ -279,9 +286,14 @@ class PageTests(unittest.TestCase):
         outside = _outside_identity(first.text)
         self.assertNotIn("Zalman", outside)
         self.assertNotIn("Meadowbrook", outside)
-        self.assertIn("Explore a HELOC", first.text)
-        self.assertIn("Check Refi Options", first.text)
-        self.assertIn("Ask Zalman a Question", first.text)
+        self.assertIn("Explore HELOC", first.text)
+        self.assertIn("Drop PMI", first.text)
+        self.assertIn("Check Refi", first.text)
+        self.assertIn("Ask Zalman", first.text)
+        self.assertIn('type="checkbox" switch', first.text)
+        self.assertIn("Does this value look right?", first.text)
+        self.assertIn("Too Low", first.text)
+        self.assertIn("+$250/mo", first.text)
         for phrase in BANNED:
             self.assertNotIn(phrase, first.text.lower())
 
@@ -343,6 +355,29 @@ class PageTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
         self.assertIn("not in the sample", missing.text)
         self.assertEqual(self.client.get("/api/hw/report/not-a-homeowner").status_code, 404)
+
+    def test_value_tune_updates_equity_without_another_pull(self):
+        token = by_scenario("high_equity_low_rate")["token"]
+        opened = self.client.get(f"/d/{token}")
+        self.assertEqual(opened.status_code, 200)
+        self.assertEqual(server.provider.value_calls, self.calls + 1)
+        tuned = self.client.post(f"/api/hw/{token}/value-feedback", json={"vote": "too_low"})
+        self.assertEqual(tuned.status_code, 200)
+        self.assertGreater(tuned.json()["figures"]["value"], 2_150_000)
+        self.assertAlmostEqual(
+            tuned.json()["figures"]["equity"],
+            tuned.json()["figures"]["value"] - tuned.json()["figures"]["balance"],
+            places=1,
+        )
+        self.assertEqual(server.provider.value_calls, self.calls + 1)
+        events = self.client.get("/api/hw/demo-status").json()["events"]
+        self.assertTrue(any(event["eventType"] == "value_feedback" and event["intent"] == "too_low" for event in events))
+        script = self.client.get("/hw-static/dashboard.js")
+        self.assertEqual(script.status_code, 200)
+        self.assertIn("function triggerHaptic()", script.text)
+        self.assertIn("navigator.vibrate(8)", script.text)
+        self.assertIn("prefers-reduced-motion", script.text)
+        self.assertIn("hapticDetent", script.text)
 
 
 if __name__ == "__main__":

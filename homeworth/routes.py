@@ -22,9 +22,11 @@ TOKEN_RE = re.compile(r"^[a-z0-9-]{8,64}$")
 INTENTS = {item["intent"]: item["label"] for item in BRAND["ctas"]}
 INTENT_DETAIL = {
     "explore_heloc": "HELOC",
+    "drop_pmi": "PMI",
     "check_refi": "Refinance",
     "ask_question": "Question",
 }
+VALUE_VOTES = {"too_low", "spot_on", "too_high", "custom"}
 STATIC_JS = {"dashboard.js", "hub.js"}
 
 
@@ -208,6 +210,36 @@ async def scenario(token: str, request: Request):
         property_key=homeowner["property_key"],
         event_type="scenario_change",
         payload={"detail": _scenario_detail(report), "assumptions": report["assumptions"]},
+    )
+    return _public_report(report)
+
+
+@router.post("/api/hw/{token}/value-feedback")
+async def value_feedback(token: str, request: Request):
+    """Tune the displayed value. Reads the monthly cache and does not call the provider on a hit."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    vote = str(body.get("vote") or body.get("valueVote") or "")
+    if vote not in VALUE_VOTES:
+        return JSONResponse({"error": "unknown_vote"}, status_code=400)
+    assumptions = assumptions_from_body({**body, "valueVote": vote})
+    if vote != "custom":
+        assumptions.tuned_value = None
+        assumptions.value_vote = vote
+    homeowner, report = _load(token, assumptions)
+    if homeowner is None or report is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    shown = report["assumptions"]["tuned_value"]
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="value_feedback",
+        intent=vote,
+        payload={"detail": f"{vote} · {money(shown)}", "vote": vote, "value": shown},
     )
     return _public_report(report)
 

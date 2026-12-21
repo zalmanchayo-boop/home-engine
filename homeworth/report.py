@@ -24,6 +24,8 @@ class Assumptions:
     draw: float | None = None
     compare_rate: float | None = None
     down_pct: float = 20.0
+    tuned_value: float | None = None
+    value_vote: str | None = None
 
 
 def default_assumptions() -> Assumptions:
@@ -36,12 +38,20 @@ def assumptions_from_body(body: dict | None) -> Assumptions:
     if not any(abs(cltv - option) < 1e-6 for option in CLTV_OPTIONS):
         cltv = 0.80
     compare = body.get("compareRate", body.get("compare_rate"))
+    vote = body.get("valueVote") or body.get("vote")
+    if vote not in ("too_low", "spot_on", "too_high", "custom"):
+        vote = None
+    tuned = body.get("tunedValue", body.get("tuned_value"))
+    if vote is None and tuned not in (None, ""):
+        vote = "custom"
     return Assumptions(
         extra_monthly=_clamp(_as_float(body.get("extraMonthly", body.get("extra_monthly")), 0.0), 0, 5000),
         cltv=cltv,
         draw=_clamp(_as_float(body.get("draw"), 0.0), 0, 5_000_000) if _has(body, "draw") else None,
         compare_rate=_clamp(_as_float(compare, 6.5), 2.5, 12.0) if compare not in (None, "") else None,
         down_pct=_clamp(_as_float(body.get("downPct", body.get("down_pct")), 20.0), 5, 50),
+        tuned_value=_as_float(tuned, 0.0) if tuned not in (None, "") else None,
+        value_vote=vote,
     )
 
 
@@ -66,7 +76,8 @@ def build_report(
 
     history = walk_balance(original, note_rate, contractual, made)
     balance = history["balance"]
-    value = float(valuation.value)
+    base_value = float(valuation.value)
+    value = _resolve_value(base_value, assumptions)
     equity = round(value - balance, 2)
     ltv = (balance / value) if value else 0.0
 
@@ -163,18 +174,31 @@ def build_report(
             "compare_rate": compare,
             "down_pct": assumptions.down_pct,
             "market_rate": market_rate,
+            "value_vote": assumptions.value_vote or "spot_on",
+            "tuned_value": value,
+            "base_value": base_value,
         },
     }
     report["binds"] = _binds(report)
+    timeline = 100.0
+    if payoff["baseline_months"]:
+        timeline = round(100.0 * payoff["months"] / payoff["baseline_months"], 2)
     report["state"] = {
         "equityPct": round((equity / value) * 100, 2) if value else 0,
         "principalPctOfLoan": round((history["principal_paid"] / original) * 100, 2) if original else 0,
+        "timelinePct": timeline,
         "cltv": heloc["cltv"],
         "drawMax": heloc["draw_max"],
         "extraMonthly": assumptions.extra_monthly,
         "draw": heloc["draw"],
         "compareRate": compare,
         "downPct": assumptions.down_pct,
+        "value": value,
+        "baseValue": base_value,
+        "vote": assumptions.value_vote or "spot_on",
+        "valueMin": round(base_value * 0.8),
+        "valueMax": round(base_value * 1.2),
+        "valueStep": 10000,
     }
     report["figures"] = {
         "value": value,
@@ -509,7 +533,53 @@ def _binds(report: dict) -> dict[str, str]:
         "tradeNote": trade["note"],
         "refiChip": _refi_chip(savings),
         "pmiChip": _pmi_chip(pmi),
+        "yours": f"{round(equity_pct * 100)}% Yours" if val["value"] else "0% Yours",
+        "pace": _pace_label(payoff["months_saved"]),
+        "interestBadge": f"{money(payoff['interest_saved'])} interest saved",
+        "verdict": _verdict(report["homeowner"]["note_rate"], refi),
+        "keepRate": f"Keep your {rate(report['homeowner']['note_rate'])} rate",
+        "helocAvail": money(heloc["draw_max"]),
     }
+
+
+def _resolve_value(base: float, assumptions: Assumptions) -> float:
+    """Homeowner tune on top of the cached AVM. Does not request a new valuation."""
+    vote = assumptions.value_vote
+    if vote == "too_low":
+        return float(round(base * 1.05))
+    if vote == "too_high":
+        return float(round(base * 0.95))
+    if vote in (None, "spot_on") and assumptions.tuned_value is None:
+        return float(base)
+    if vote == "spot_on":
+        return float(base)
+    if assumptions.tuned_value is not None:
+        return float(round(_clamp(float(assumptions.tuned_value), base * 0.7, base * 1.4)))
+    return float(base)
+
+
+def _pace_label(months: int) -> str:
+    if months <= 0:
+        return "On schedule"
+    years, mos = divmod(int(months), 12)
+    bits = []
+    if years:
+        bits.append(f"{years} yr" if years == 1 else f"{years} yrs")
+    if mos:
+        bits.append(f"{mos} mo" if mos == 1 else f"{mos} mos")
+    return " ".join(bits) + " faster"
+
+
+def _verdict(note_rate: float, refi: dict) -> str:
+    pmi = refi["pmi"]
+    savings = refi["monthly_savings_30"]
+    if pmi["original_monthly"] > 0 and pmi["removable"]:
+        return "PMI Ready to Drop"
+    if savings > 25:
+        return f"Potential Savings: ~{money(savings)}/mo"
+    if savings <= 0:
+        return f"Your {rate(note_rate)} Rate Wins — Keep It"
+    return "Rate is close"
 
 
 def _refi_chip(savings: float) -> str:

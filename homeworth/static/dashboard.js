@@ -1,113 +1,252 @@
 (function () {
-  const boot = JSON.parse(document.getElementById("hw-boot").textContent);
-  const token = boot.token;
-  let timer = null;
+  var boot = JSON.parse(document.getElementById("hw-boot").textContent);
+  var token = boot.token;
+  var timer = null;
+  var valueTimer = null;
+  var lastTick = 0;
+  var buckets = {};
+  var cltv = 0.8;
+  var downPct = 20;
+
+  function triggerHaptic() {
+    try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    } catch (err) {
+      return;
+    }
+    var x = window.scrollX;
+    var y = window.scrollY;
+    try {
+      var label = document.getElementById("hw-haptic-label");
+      if (label) label.click();
+    } catch (err) {}
+    try {
+      if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+    } catch (err) {}
+    try {
+      var sw = document.getElementById("hw-haptic-switch");
+      if (sw && document.activeElement === sw) sw.blur();
+    } catch (err) {}
+    try {
+      if (typeof navigator.vibrate === "function") navigator.vibrate(8);
+    } catch (err) {}
+  }
+
+  function hapticDetent(key, value, step) {
+    var bucket = Math.round(Number(value) / step);
+    if (buckets[key] === bucket) return;
+    buckets[key] = bucket;
+    var now = window.performance && performance.now ? performance.now() : Date.now();
+    if (now - lastTick < 50) return;
+    lastTick = now;
+    triggerHaptic();
+  }
 
   function money(n) {
-    const rounded = Math.round(Number(n) || 0);
-    const sign = rounded < 0 ? "-" : "";
+    var rounded = Math.round(Number(n) || 0);
+    var sign = rounded < 0 ? "-" : "";
     return sign + "$" + Math.abs(rounded).toLocaleString("en-US");
   }
 
   function apply(data) {
-    const binds = data.binds || {};
-    document.querySelectorAll("[data-k]").forEach((el) => {
-      const key = el.getAttribute("data-k");
+    var binds = data.binds || {};
+    document.querySelectorAll("[data-k]").forEach(function (el) {
+      var key = el.getAttribute("data-k");
       if (Object.prototype.hasOwnProperty.call(binds, key)) el.textContent = binds[key];
     });
-    const state = data.state || {};
-    const equity = document.getElementById("bar-equity");
-    const balance = document.getElementById("bar-balance");
-    const principal = document.getElementById("bar-principal");
+    var state = data.state || {};
+    var equity = document.getElementById("bar-equity");
+    var balance = document.getElementById("bar-balance");
+    var timeline = document.getElementById("bar-timeline");
     if (equity && state.equityPct != null) equity.style.width = state.equityPct + "%";
     if (balance && state.equityPct != null) balance.style.width = Math.max(0, 100 - state.equityPct) + "%";
-    if (principal && state.principalPctOfLoan != null) principal.style.width = state.principalPctOfLoan + "%";
-    document.querySelectorAll(".tier").forEach((el) => {
-      el.classList.toggle("on", Number(el.getAttribute("data-cltv")) === Number(state.cltv));
+    if (timeline && state.timelinePct != null) timeline.style.width = state.timelinePct + "%";
+    if (state.cltv != null) cltv = Number(state.cltv);
+    if (state.downPct != null) downPct = Number(state.downPct);
+    document.querySelectorAll("[data-cltv]").forEach(function (el) {
+      var on = Number(el.getAttribute("data-cltv")) === Number(state.cltv);
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    const draw = document.getElementById("draw");
+    document.querySelectorAll("[data-down]").forEach(function (el) {
+      var on = Number(el.getAttribute("data-down")) === Number(state.downPct);
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    document.querySelectorAll("[data-extra]").forEach(function (el) {
+      var on = Number(el.getAttribute("data-extra")) === Number(state.extraMonthly);
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    document.querySelectorAll("[data-vote]").forEach(function (el) {
+      var on = el.getAttribute("data-vote") === state.vote;
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var draw = document.getElementById("draw");
     if (draw && state.drawMax != null) {
-      draw.max = String(state.drawMax);
-      draw.disabled = Number(state.drawMax) < 500;
-      if (Number(draw.value) > Number(state.drawMax)) draw.value = String(state.drawMax);
+      draw.max = String(Math.max(0, Math.round(state.drawMax)));
+      if (Number(draw.value) > Number(draw.max)) draw.value = draw.max;
+      buckets.draw = Math.round(Number(draw.value) / 500);
+    }
+    var extra = document.getElementById("extra");
+    if (extra && state.extraMonthly != null) {
+      extra.value = String(state.extraMonthly);
+      buckets.extra = Math.round(Number(extra.value) / 25);
+    }
+    var tune = document.getElementById("tune");
+    if (tune && state.value != null) {
+      if (state.valueMin != null) tune.min = String(Math.round(state.valueMin));
+      if (state.valueMax != null) tune.max = String(Math.round(state.valueMax));
+      tune.value = String(Math.round(state.value));
+      buckets.tune = Math.round(Number(tune.value) / (Number(tune.step) || 10000));
     }
   }
 
-  function read() {
-    const cltv = document.querySelector("input[name=cltv]:checked");
+  function body() {
     return {
       extraMonthly: Number(document.getElementById("extra").value),
-      cltv: cltv ? Number(cltv.value) : 0.8,
+      cltv: cltv,
       draw: Number(document.getElementById("draw").value),
-      compareRate: Number(document.getElementById("rate").value),
-      downPct: Number(document.getElementById("down").value),
+      downPct: downPct,
+      tunedValue: Number(document.getElementById("tune").value),
+      valueVote: "custom",
     };
   }
 
-  function paintLocal() {
-    const extra = document.getElementById("extra");
-    const draw = document.getElementById("draw");
-    const rate = document.getElementById("rate");
-    const down = document.getElementById("down");
-    const extraOut = document.querySelector("[data-k=extraLabel]");
-    const drawOut = document.querySelector("[data-k=drawAmount]");
-    const rateOut = document.querySelector("[data-k=compareRate]");
-    const downOut = document.querySelector("[data-k=downLabel]");
-    if (extraOut) extraOut.textContent = money(extra.value);
-    if (drawOut) drawOut.textContent = money(draw.value);
-    if (rateOut) rateOut.textContent = Number(rate.value).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + "%";
-    if (downOut) downOut.textContent = Math.round(Number(down.value)) + "%";
-  }
-
-  async function post() {
-    const response = await fetch("/api/hw/" + token + "/scenario", {
+  function post(url, payload, isValue) {
+    return fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(read()),
+      body: JSON.stringify(payload),
+    }).then(function (response) {
+      if (!response.ok) throw new Error("save failed");
+      return response.json();
+    }).then(function (data) {
+      apply(data);
+      var status = document.getElementById("scenario-status");
+      if (status && !isValue) status.textContent = "";
+      return data;
+    }).catch(function () {
+      var status = document.getElementById("scenario-status");
+      if (status) status.textContent = "Could not update. Refresh and try again.";
     });
-    if (!response.ok) throw new Error("scenario failed");
-    apply(await response.json());
-    const status = document.getElementById("scenario-status");
-    if (status) status.textContent = "";
   }
 
   function schedule() {
-    paintLocal();
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      post().catch(() => {
-        const status = document.getElementById("scenario-status");
-        if (status) status.textContent = "Could not update that illustration. Refresh and try again.";
-      });
-    }, 350);
+    timer = setTimeout(function () {
+      post("/api/hw/" + token + "/scenario", body(), false);
+    }, 280);
   }
 
-  document.querySelectorAll("[data-live]").forEach((el) => {
-    el.addEventListener("input", schedule);
-    el.addEventListener("change", schedule);
+  function postValue(vote, tuned) {
+    var payload = body();
+    payload.valueVote = vote;
+    payload.vote = vote;
+    if (vote === "custom") payload.tunedValue = tuned;
+    else delete payload.tunedValue;
+    return post("/api/hw/" + token + "/value-feedback", payload, true);
+  }
+
+  var extra = document.getElementById("extra");
+  var draw = document.getElementById("draw");
+  var tune = document.getElementById("tune");
+  buckets.extra = Math.round(Number(extra.value) / 25);
+  buckets.draw = Math.round(Number(draw.value) / 500);
+  buckets.tune = Math.round(Number(tune.value) / (Number(tune.step) || 10000));
+  document.querySelectorAll("[data-cltv].on").forEach(function (el) { cltv = Number(el.getAttribute("data-cltv")); });
+  document.querySelectorAll("[data-down].on").forEach(function (el) { downPct = Number(el.getAttribute("data-down")); });
+
+  extra.addEventListener("input", function () {
+    hapticDetent("extra", extra.value, 25);
+    document.querySelectorAll("[data-extra]").forEach(function (el) {
+      var on = Number(el.getAttribute("data-extra")) === Number(extra.value);
+      el.classList.toggle("on", on);
+    });
+    var out = document.querySelector("[data-k=extraLabel]");
+    if (out) out.textContent = money(extra.value);
+    schedule();
+  });
+  draw.addEventListener("input", function () {
+    hapticDetent("draw", draw.value, 500);
+    var out = document.querySelector("[data-k=drawAmount]");
+    if (out) out.textContent = money(draw.value);
+    schedule();
+  });
+  tune.addEventListener("input", function () {
+    hapticDetent("tune", tune.value, Number(tune.step) || 10000);
+    clearTimeout(valueTimer);
+    valueTimer = setTimeout(function () {
+      postValue("custom", Number(tune.value));
+    }, 280);
   });
 
-  document.querySelectorAll("[data-cta]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const intent = button.getAttribute("data-cta");
+  document.querySelectorAll("[data-extra]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      extra.value = btn.getAttribute("data-extra");
+      buckets.extra = Math.round(Number(extra.value) / 25);
+      schedule();
+    });
+  });
+  document.querySelectorAll("[data-cltv]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      cltv = Number(btn.getAttribute("data-cltv"));
+      schedule();
+    });
+  });
+  document.querySelectorAll("[data-down]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      downPct = Number(btn.getAttribute("data-down"));
+      schedule();
+    });
+  });
+  document.querySelectorAll("[data-vote]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      postValue(btn.getAttribute("data-vote"));
+    });
+  });
+  document.getElementById("tune-minus").addEventListener("click", function () {
+    triggerHaptic();
+    var step = Number(tune.step) || 10000;
+    tune.value = String(Math.max(Number(tune.min), Number(tune.value) - step));
+    buckets.tune = Math.round(Number(tune.value) / step);
+    postValue("custom", Number(tune.value));
+  });
+  document.getElementById("tune-plus").addEventListener("click", function () {
+    triggerHaptic();
+    var step = Number(tune.step) || 10000;
+    tune.value = String(Math.min(Number(tune.max), Number(tune.value) + step));
+    buckets.tune = Math.round(Number(tune.value) / step);
+    postValue("custom", Number(tune.value));
+  });
+
+  document.querySelectorAll("[data-cta]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      triggerHaptic();
+      var intent = button.getAttribute("data-cta");
       button.disabled = true;
-      const box = document.getElementById("cta-status");
-      try {
-        const response = await fetch("/api/hw/" + token + "/cta", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ intent: intent }),
+      var box = document.getElementById("cta-status");
+      fetch("/api/hw/" + token + "/cta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: intent }),
+      }).then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) throw new Error("cta");
+          box.hidden = false;
+          box.textContent = data.message || "Saved.";
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error("cta failed");
-        box.hidden = false;
-        box.textContent = data.message || "Saved.";
-      } catch (err) {
+      }).catch(function () {
         box.hidden = false;
         box.textContent = "Could not save that request. Nothing was sent.";
-      } finally {
+      }).then(function () {
         button.disabled = false;
-      }
+      });
     });
   });
 })();

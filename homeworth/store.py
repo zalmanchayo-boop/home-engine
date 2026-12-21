@@ -20,6 +20,7 @@ EVENT_LABELS = {
     "dashboard_open": "Dashboard opened",
     "scenario_change": "Scenario changed",
     "cta_click": "Advisor request",
+    "value_feedback": "Value check",
 }
 
 
