@@ -1,10 +1,11 @@
-from .base import PropertyDataProvider, ListingSuggestion, ListingDetail
+from .base import PropertyDataProvider, ListingSuggestion, ListingDetail, PropertyValuation
 from .demo import DemoProvider
 
 __all__ = [
     "PropertyDataProvider",
     "ListingSuggestion",
     "ListingDetail",
+    "PropertyValuation",
     "DemoProvider",
     "get_provider",
 ]

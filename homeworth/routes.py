@@ -1,0 +1,249 @@
+"""HomeWorth routes. Email previews never call the valuation provider."""
+from __future__ import annotations
+
+import re
+import time
+from datetime import date
+
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+
+import v1
+from .brand import BRAND, cta_message
+from .fmt import money, rate
+from .pages import page_dashboard, page_email, page_hub, page_not_found
+from .report import assumptions_from_body, build_report
+from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
+from .store import cache_snapshot, get_monthly_valuation, list_engagement, log_engagement, month_key
+from .theme import render_css
+
+router = APIRouter()
+TOKEN_RE = re.compile(r"^[a-z0-9-]{8,64}$")
+INTENTS = {item["intent"]: item["label"] for item in BRAND["ctas"]}
+INTENT_DETAIL = {
+    "explore_heloc": "HELOC",
+    "check_refi": "Refinance",
+    "ask_question": "Question",
+}
+STATIC_JS = {"dashboard.js", "hub.js"}
+
+
+def _provider():
+    import server
+
+    return server.provider
+
+
+def _known(token: str):
+    if not TOKEN_RE.fullmatch(token or ""):
+        return None
+    return get_homeowner(token)
+
+
+def _month_label(when: date | None = None) -> str:
+    when = when or date.today()
+    return when.strftime("%B %Y")
+
+
+def _load(token: str, assumptions=None):
+    homeowner = _known(token)
+    if homeowner is None:
+        return None, None
+    valuation = get_monthly_valuation(
+        homeowner["property_key"],
+        full_address(homeowner),
+        _provider(),
+    )
+    if valuation is None:
+        return homeowner, None
+    report = build_report(
+        homeowner,
+        valuation,
+        cache_hit=valuation.cache_hit,
+        settings=v1.get_settings(),
+        assumptions=assumptions,
+    )
+    return homeowner, report
+
+
+def _names() -> dict[str, str]:
+    return {homeowner["token"]: full_name(homeowner) for homeowner in HOMEOWNERS}
+
+
+def _event_view(limit: int = 30) -> list[dict]:
+    names = _names()
+    rows = []
+    for event in list_engagement(limit):
+        payload = event.get("payload") or {}
+        detail = payload.get("detail") if isinstance(payload, dict) else ""
+        rows.append(
+            {
+                "id": event["id"],
+                "ts": event["ts"],
+                "tsLabel": time.strftime("%b %d, %I:%M %p", time.localtime(event["ts"])),
+                "ts_label": time.strftime("%b %d, %I:%M %p", time.localtime(event["ts"])),
+                "token": event["token"],
+                "name": names.get(event["token"], event["token"]),
+                "eventType": event["event_type"],
+                "label": event["label"],
+                "intent": event["intent"],
+                "detail": detail or "",
+            }
+        )
+    return rows
+
+
+def _scenario_detail(report: dict) -> str:
+    assumptions = report["assumptions"]
+    return (
+        f"Extra {money(assumptions['extra_monthly'])}"
+        f" · draw {money(assumptions['draw'])}"
+        f" · rate {rate(assumptions['compare_rate'])}"
+        f" · down {assumptions['down_pct']:.0f}%"
+    )
+
+
+@router.get("/hw-static/homeworth.css")
+def homeworth_css():
+    return Response(render_css(), media_type="text/css")
+
+
+@router.get("/hw-static/{name}")
+def homeworth_js(name: str):
+    if name not in STATIC_JS:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "static" / name
+    return Response(path.read_text(encoding="utf-8"), media_type="text/javascript")
+
+
+@router.get("/digest-demo", response_class=HTMLResponse)
+def digest_demo():
+    month = _month_label()
+    snapshot = cache_snapshot([homeowner["property_key"] for homeowner in HOMEOWNERS])
+    return HTMLResponse(page_hub(HOMEOWNERS, snapshot, _event_view(), month))
+
+
+@router.get("/digest-demo/email/{token}", response_class=HTMLResponse)
+def email_preview(token: str, request: Request):
+    homeowner = _known(token)
+    if homeowner is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    href = str(request.base_url).rstrip("/") + f"/d/{token}?src=email"
+    return HTMLResponse(page_email(homeowner, href, _month_label()))
+
+
+@router.get("/d/{token}", response_class=HTMLResponse)
+def dashboard(token: str, src: str | None = None):
+    homeowner, report = _load(token)
+    if homeowner is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    if report is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    if src == "email":
+        log_engagement(
+            token=token,
+            property_key=homeowner["property_key"],
+            event_type="email_preview_click",
+            payload={"detail": "Monthly email button"},
+        )
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="dashboard_open",
+        payload={"detail": "Opened from the monthly email" if src == "email" else "Direct open"},
+    )
+    return HTMLResponse(page_dashboard(report))
+
+
+@router.get("/api/hw/demo-status")
+def demo_status():
+    month = _month_label()
+    snapshot = cache_snapshot([homeowner["property_key"] for homeowner in HOMEOWNERS])
+    homeowners = []
+    for homeowner in HOMEOWNERS:
+        row = snapshot[homeowner["property_key"]]
+        homeowners.append(
+            {
+                "token": homeowner["token"],
+                "name": full_name(homeowner),
+                "propertyKey": homeowner["property_key"],
+                "cached": row["cached"],
+                "pullCount": row["pull_count"],
+                "value": row["value"],
+                "pulledAt": row["pulled_at"],
+            }
+        )
+    return {
+        "month": month_key(),
+        "monthLabel": month,
+        "homeowners": homeowners,
+        "events": _event_view(),
+    }
+
+
+@router.get("/api/hw/report/{token}")
+def report_json(token: str):
+    homeowner, report = _load(token)
+    if homeowner is None or report is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return _public_report(report)
+
+
+@router.post("/api/hw/{token}/scenario")
+async def scenario(token: str, request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    assumptions = assumptions_from_body(body)
+    homeowner, report = _load(token, assumptions)
+    if homeowner is None or report is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="scenario_change",
+        payload={"detail": _scenario_detail(report), "assumptions": report["assumptions"]},
+    )
+    return _public_report(report)
+
+
+@router.post("/api/hw/{token}/cta")
+async def cta(token: str, request: Request):
+    homeowner = _known(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    intent = str(body.get("intent") or "")
+    if intent not in INTENTS:
+        return JSONResponse({"error": "unknown_intent"}, status_code=400)
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="cta_click",
+        intent=intent,
+        payload={"detail": INTENT_DETAIL.get(intent, intent)},
+    )
+    message = cta_message(intent, homeowner["first_name"])
+    return {"ok": True, "intent": intent, "message": message}
+
+
+def _public_report(report: dict) -> dict:
+    return {
+        "ok": True,
+        "cacheHit": report["cache_hit"],
+        "month": report["month"],
+        "binds": report["binds"],
+        "state": report["state"],
+        "figures": report["figures"],
+        "assumptions": report["assumptions"],
+    }
