@@ -5,9 +5,10 @@ import html
 import json
 from datetime import datetime
 
-from .brand import BRAND, advisor_lines
+from .brand import BRAND
 from .fmt import money
 from .seed import full_address, full_name, get_homeowner, nearby_sales, sold_month_label
+from .services.loan_officers import advisor_lines_for, officer_for_homeowner
 
 
 def comps_for_homeowner(homeowner: dict, *, allow_sample: bool = True) -> list[dict]:
@@ -103,19 +104,21 @@ def _header(*, eyebrow: str, active: str | None = None) -> str:
 </header>"""
 
 
-def _footer() -> str:
-    lines = "".join(f"<p>{esc(line)}</p>" for line in advisor_lines())
+def _footer(homeowner: dict | None = None) -> str:
+    officer = officer_for_homeowner(homeowner)
+    lines = "".join(f"<p>{esc(line)}</p>" for line in advisor_lines_for(officer))
     return f"""<footer class="legal" data-region="compliance">
   <p>{esc(BRAND["compliance"]["body"])}</p>
   {lines}
-  <p class="ehl">{_equal_housing()} {esc(BRAND["lender"]["equal_housing"])}</p>
+  <p class="ehl">{_equal_housing()} {esc(officer["equal_housing"])}</p>
   <span data-region-end="compliance"></span>
 </footer>"""
 
 
-def _advisor(*, interactive: bool) -> str:
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
+def _advisor(*, interactive: bool, homeowner: dict | None = None) -> str:
+    advisor = officer_for_homeowner(homeowner)
+    lender_name = advisor["company"]
+    lender_nmls = advisor["company_nmls"]
     actions = ""
     if interactive:
         buttons = "".join(
@@ -128,8 +131,8 @@ def _advisor(*, interactive: bool) -> str:
     <p class="eyebrow">Loan officer</p>
     <h2>{esc(advisor["name"])}</h2>
     <p>{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</p>
-    <p>{esc(lender["legal_name"])} · NMLS #{esc(lender["nmls"])}</p>
-    <p class="ehl">{_equal_housing()} {esc(lender["equal_housing"])}</p>
+    <p>{esc(lender_name)} · NMLS #{esc(lender_nmls)}</p>
+    <p class="ehl">{_equal_housing()} {esc(advisor["equal_housing"])}</p>
   </div>
   {actions}
   <span data-region-end="advisor"></span>
@@ -263,8 +266,9 @@ def email_inner(
 ) -> str:
     """Short monthly email. No home value, so opening it does not burn an AVM."""
     colors = BRAND["colors"]
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
+    advisor = officer_for_homeowner(homeowner)
+    lender_name = advisor["company"]
+    lender_nmls = advisor["company_nmls"]
     serif = BRAND["fonts"]["display_stack"].replace('"', "'")
     sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
     sales = sales if sales is not None else comps_for_homeowner(homeowner, allow_sample=True)
@@ -343,8 +347,8 @@ def email_inner(
     <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">Estimates &amp; illustrations only. {esc(BRAND["compliance"]["body"])}</p>
     <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
       {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
-      {esc(lender["legal_name"])}, NMLS #{esc(lender["nmls"])}<br>
-      {esc(lender["equal_housing"])}
+      {esc(lender_name)}, NMLS #{esc(lender_nmls)}<br>
+      {esc(advisor["equal_housing"])}
     </p>
     <span data-region-end="compliance"></span>
   </td></tr>
@@ -461,8 +465,7 @@ def page_dashboard(report: dict) -> str:
     binds = report["binds"]
     state = report["state"]
     assumptions = report["assumptions"]
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
+    advisor = officer_for_homeowner(homeowner)
     extra = float(assumptions["extra_monthly"])
     cache_bit = "1" if report["cache_hit"] else "0"
     boot = json.dumps(
@@ -563,7 +566,7 @@ def page_dashboard(report: dict) -> str:
     <p class="fine" data-k="cashLead">{_slot(binds, "cashLead")}</p>
     <div class="dots" id="cash-dots">{dots}</div>
     <ul class="cash-checks" id="cash-checks">{checks}</ul>
-    <button type="button" class="btn" data-cta="ask_cashout">Ask Zalman about this</button>
+    <button type="button" class="btn" data-cta="ask_cashout">Ask {esc(advisor["first_name"])} about this</button>
   </section>
 
   {_comp_strip(homeowner, report.get("comps"))}
@@ -576,8 +579,8 @@ def page_dashboard(report: dict) -> str:
 
   <footer class="legal digest-legal" data-region="compliance">
     <p>{esc(advisor["name"])} · NMLS #{esc(advisor["nmls"])}</p>
-    <p>{esc(lender["legal_name"])} · NMLS #{esc(lender["nmls"])}</p>
-    <p class="ehl">{_equal_housing()} {esc(lender["equal_housing"])}</p>
+    <p>{esc(advisor["company"])} · NMLS #{esc(advisor["company_nmls"])}</p>
+    <p class="ehl">{_equal_housing()} {esc(advisor["equal_housing"])}</p>
     <p>Estimates &amp; illustrations only. {esc(BRAND["compliance"]["body"])}</p>
     <span data-region-end="compliance"></span>
   </footer>
@@ -602,7 +605,7 @@ def page_dashboard(report: dict) -> str:
     </div>
     <label class="expert">
       <input type="checkbox" id="expert-opinion">
-      <span>Want an expert opinion? Zalman can review if <b id="expert-amount" data-k="value">{_slot(binds, "value")}</b> looks right for your area</span>
+      <span>Want an expert opinion? {esc(advisor["first_name"])} can review if <b id="expert-amount" data-k="value">{_slot(binds, "value")}</b> looks right for your area</span>
     </label>
     <button type="button" class="btn wide" id="use-tune" data-k="tuneUse">{_slot(binds, "tuneUse")}</button>
   </div>
@@ -634,7 +637,7 @@ def page_dashboard(report: dict) -> str:
     <p class="hero-kicker" id="detail-title">Details</p>
     <p class="hero-value" id="detail-amount"></p>
     <p class="fine" id="detail-copy"></p>
-    <button type="button" class="btn wide" id="detail-cta">Ask Zalman about this</button>
+    <button type="button" class="btn wide" id="detail-cta">Ask {esc(advisor["first_name"])} about this</button>
     <p id="detail-status" class="status" hidden></p>
   </div>
 </div>

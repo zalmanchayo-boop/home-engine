@@ -50,3 +50,19 @@ def rentcast_monthly_budget() -> int:
         return max(int(raw), 0)
     except ValueError:
         return 50
+
+
+def instant_alert_cooldown_minutes() -> int:
+    raw = env("LO_INSTANT_ALERT_COOLDOWN_MINUTES", "15")
+    try:
+        return max(int(raw), 0)
+    except ValueError:
+        return 15
+
+
+def lo_alerts_disabled() -> bool:
+    return env("HOMEWORTH_LO_ALERTS_DISABLED").lower() in {"1", "true", "yes"}
+
+
+def lo_alerts_sync() -> bool:
+    return env("HOMEWORTH_LO_ALERTS_SYNC").lower() in {"1", "true", "yes"}

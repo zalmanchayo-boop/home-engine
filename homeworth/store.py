@@ -176,19 +176,53 @@ def init_db(path: str | Path) -> None:
                 detail TEXT,
                 ts REAL NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS loan_officers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                phone TEXT,
+                nmls TEXT,
+                company TEXT,
+                instant_alerts_enabled INTEGER NOT NULL DEFAULT 1,
+                daily_recap_enabled INTEGER NOT NULL DEFAULT 1,
+                weekly_recap_enabled INTEGER NOT NULL DEFAULT 1,
+                created_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS lo_notification_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                loan_officer_id INTEGER NOT NULL,
+                homeowner_id INTEGER,
+                kind TEXT NOT NULL,
+                period_key TEXT,
+                action TEXT,
+                status TEXT NOT NULL,
+                dry_run INTEGER NOT NULL DEFAULT 0,
+                provider_id TEXT,
+                detail TEXT,
+                ts REAL NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS idx_hw_engagement_ts ON hw_engagement(ts DESC);
             CREATE INDEX IF NOT EXISTS idx_hw_engagement_token ON hw_engagement(token);
             CREATE INDEX IF NOT EXISTS idx_hw_pulls_property ON hw_pulls(property_key);
             CREATE INDEX IF NOT EXISTS idx_api_usage_month ON api_usage_log(year_month, provider);
             CREATE INDEX IF NOT EXISTS idx_hw_homeowners_email ON hw_homeowners(email);
             CREATE INDEX IF NOT EXISTS idx_digest_sends_month ON digest_sends(year_month, token);
+            CREATE INDEX IF NOT EXISTS idx_loan_officers_email ON loan_officers(email);
+            CREATE INDEX IF NOT EXISTS idx_lo_notification_lookup
+                ON lo_notification_log(loan_officer_id, homeowner_id, kind, ts DESC);
+            CREATE INDEX IF NOT EXISTS idx_lo_notification_period
+                ON lo_notification_log(loan_officer_id, kind, period_key);
             """
         )
         _ensure_column(con, "hw_engagement", "synced", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(con, "hw_engagement", "synced_at", "REAL")
+        _ensure_column(con, "hw_homeowners", "loan_officer_id", "INTEGER")
+        _ensure_column(con, "hw_homeowners", "phone", "TEXT")
         con.commit()
     finally:
         con.close()
+    _seed_default_loan_officer()
+    _assign_default_loan_officer()
     _seed_homeowners()
 
 
@@ -723,6 +757,8 @@ def _homeowner_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "lat": row["lat"],
         "lon": row["lon"],
         "bigin_contact_id": row["bigin_contact_id"],
+        "loan_officer_id": row["loan_officer_id"] if "loan_officer_id" in row.keys() else None,
+        "phone": (row["phone"] if "phone" in row.keys() else None) or "",
         "active": bool(row["active"]),
     }
 
@@ -843,6 +879,8 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
             record.get("lat"),
             record.get("lon"),
             record.get("bigin_contact_id"),
+            record.get("loan_officer_id") or default_loan_officer_id(),
+            record.get("phone") or None,
             1,
             now,
         )
@@ -855,7 +893,7 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
                     sqft=?, purchase_price=?, purchase_date=?, loan_amount=?,
                     mortgage_balance=?, rate=?, term_years=?, first_payment=?, credit=?,
                     scenario=?, scenario_title=?, dashboard_lead=?, lat=?, lon=?,
-                    bigin_contact_id=?, active=?, updated_at=?
+                    bigin_contact_id=?, loan_officer_id=?, phone=?, active=?, updated_at=?
                 WHERE id=?
                 """,
                 (*fields, existing["id"]),
@@ -868,9 +906,9 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
                     token, property_key, first_name, last_name, email, address, city, state, zip,
                     neighborhood, beds, baths, sqft, purchase_price, purchase_date, loan_amount,
                     mortgage_balance, rate, term_years, first_payment, credit, scenario,
-                    scenario_title, dashboard_lead, lat, lon, bigin_contact_id, active,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    scenario_title, dashboard_lead, lat, lon, bigin_contact_id, loan_officer_id,
+                    phone, active, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (*fields, now),
             )
@@ -956,14 +994,293 @@ def record_digest_send(
         con.close()
 
 
+DEFAULT_LOAN_OFFICER = {
+    "name": "Zalman Chayo",
+    "email": "zchayo@mfmbankers.com",
+    "phone": "917-499-9599",
+    "nmls": "1775411",
+    "company": "Meadowbrook Financial Mortgage Bankers Corp.",
+}
+
+
+def _loan_officer_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "email": row["email"],
+        "phone": row["phone"] or "",
+        "nmls": row["nmls"] or "",
+        "company": row["company"] or "",
+        "instant_alerts_enabled": bool(row["instant_alerts_enabled"]),
+        "daily_recap_enabled": bool(row["daily_recap_enabled"]),
+        "weekly_recap_enabled": bool(row["weekly_recap_enabled"]),
+        "created_at": row["created_at"],
+    }
+
+
+def _seed_default_loan_officer() -> dict[str, Any]:
+    existing = get_loan_officer_by_email(DEFAULT_LOAN_OFFICER["email"])
+    if existing:
+        return existing
+    return save_loan_officer(dict(DEFAULT_LOAN_OFFICER))
+
+
+def _assign_default_loan_officer() -> None:
+    officer = default_loan_officer()
+    if officer is None:
+        return
+    con = _connect()
+    try:
+        con.execute(
+            "UPDATE hw_homeowners SET loan_officer_id = ? WHERE loan_officer_id IS NULL",
+            (officer["id"],),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def default_loan_officer() -> dict[str, Any] | None:
+    if _db_path is None:
+        return None
+    return get_loan_officer_by_email(DEFAULT_LOAN_OFFICER["email"]) or _seed_default_loan_officer()
+
+
+def default_loan_officer_id() -> int | None:
+    officer = default_loan_officer()
+    return int(officer["id"]) if officer else None
+
+
+def get_loan_officer(loan_officer_id: int | None) -> dict[str, Any] | None:
+    if not loan_officer_id or _db_path is None:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM loan_officers WHERE id = ?",
+            (int(loan_officer_id),),
+        ).fetchone()
+    finally:
+        con.close()
+    return _loan_officer_from_row(row) if row else None
+
+
+def get_loan_officer_by_email(email: str) -> dict[str, Any] | None:
+    if not email or _db_path is None:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM loan_officers WHERE lower(email) = lower(?)",
+            (email.strip(),),
+        ).fetchone()
+    finally:
+        con.close()
+    return _loan_officer_from_row(row) if row else None
+
+
+def list_loan_officers() -> list[dict[str, Any]]:
+    if _db_path is None:
+        return []
+    con = _connect()
+    try:
+        rows = con.execute("SELECT * FROM loan_officers ORDER BY name, id").fetchall()
+    finally:
+        con.close()
+    return [_loan_officer_from_row(row) for row in rows]
+
+
+def save_loan_officer(record: dict[str, Any]) -> dict[str, Any]:
+    now = time.time()
+    email = str(record.get("email") or "").strip().lower()
+    if not email:
+        raise ValueError("Loan officer email is required")
+    existing = None
+    if record.get("id"):
+        existing = get_loan_officer(int(record["id"]))
+    if existing is None:
+        existing = get_loan_officer_by_email(email)
+    con = _connect()
+    try:
+        fields = (
+            str(record.get("name") or (existing or {}).get("name") or email.split("@")[0]).strip(),
+            email,
+            str(record.get("phone") or (existing or {}).get("phone") or "").strip() or None,
+            str(record.get("nmls") or (existing or {}).get("nmls") or "").strip() or None,
+            str(record.get("company") or (existing or {}).get("company") or "").strip() or None,
+            1 if record.get("instant_alerts_enabled", (existing or {}).get("instant_alerts_enabled", True)) else 0,
+            1 if record.get("daily_recap_enabled", (existing or {}).get("daily_recap_enabled", True)) else 0,
+            1 if record.get("weekly_recap_enabled", (existing or {}).get("weekly_recap_enabled", True)) else 0,
+        )
+        if existing:
+            con.execute(
+                """
+                UPDATE loan_officers SET
+                    name=?, email=?, phone=?, nmls=?, company=?,
+                    instant_alerts_enabled=?, daily_recap_enabled=?, weekly_recap_enabled=?
+                WHERE id=?
+                """,
+                (*fields, existing["id"]),
+            )
+            officer_id = existing["id"]
+        else:
+            cur = con.execute(
+                """
+                INSERT INTO loan_officers (
+                    name, email, phone, nmls, company,
+                    instant_alerts_enabled, daily_recap_enabled, weekly_recap_enabled, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (*fields, now),
+            )
+            officer_id = int(cur.lastrowid)
+        con.commit()
+    finally:
+        con.close()
+    saved = get_loan_officer(officer_id)
+    if saved is None:
+        raise RuntimeError("loan officer save failed")
+    return saved
+
+
+def list_homeowners_for_officer(loan_officer_id: int) -> list[dict[str, Any]]:
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT * FROM hw_homeowners
+            WHERE active = 1 AND loan_officer_id = ?
+            ORDER BY last_name, first_name, id
+            """,
+            (int(loan_officer_id),),
+        ).fetchall()
+    finally:
+        con.close()
+    return [_homeowner_from_row(row) for row in rows]
+
+
+def list_engagement_between(start_ts: float, end_ts: float) -> list[dict[str, Any]]:
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT id, ts, token, property_key, event_type, intent, payload
+            FROM hw_engagement
+            WHERE ts >= ? AND ts < ?
+            ORDER BY id ASC
+            """,
+            (float(start_ts), float(end_ts)),
+        ).fetchall()
+    finally:
+        con.close()
+    return [
+        {
+            "id": row["id"],
+            "ts": row["ts"],
+            "token": row["token"],
+            "property_key": row["property_key"],
+            "event_type": row["event_type"],
+            "intent": row["intent"],
+            "payload": _decode_payload(row["payload"]),
+        }
+        for row in rows
+    ]
+
+
+def record_lo_notification(
+    *,
+    loan_officer_id: int,
+    homeowner_id: int | None,
+    kind: str,
+    status: str,
+    period_key: str | None = None,
+    action: str | None = None,
+    dry_run: bool = False,
+    provider_id: str | None = None,
+    detail: str | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO lo_notification_log (
+                loan_officer_id, homeowner_id, kind, period_key, action,
+                status, dry_run, provider_id, detail, ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                int(loan_officer_id),
+                homeowner_id,
+                kind,
+                period_key,
+                action,
+                status,
+                1 if dry_run else 0,
+                provider_id,
+                detail,
+                time.time(),
+            ),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
+def last_instant_alert(loan_officer_id: int, homeowner_id: int) -> dict[str, Any] | None:
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT * FROM lo_notification_log
+            WHERE loan_officer_id = ? AND homeowner_id = ? AND kind = 'instant'
+              AND dry_run = 0 AND status = 'sent'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (int(loan_officer_id), int(homeowner_id)),
+        ).fetchone()
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "loan_officer_id": row["loan_officer_id"],
+        "homeowner_id": row["homeowner_id"],
+        "action": row["action"],
+        "status": row["status"],
+        "ts": row["ts"],
+    }
+
+
+def recap_already_sent(loan_officer_id: int, kind: str, period_key: str) -> bool:
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT id FROM lo_notification_log
+            WHERE loan_officer_id = ? AND kind = ? AND period_key = ?
+              AND dry_run = 0 AND status = 'sent'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (int(loan_officer_id), kind, period_key),
+        ).fetchone()
+    finally:
+        con.close()
+    return row is not None
+
+
 def _seed_homeowners() -> None:
     from .seed import HOMEOWNERS
 
+    officer_id = default_loan_officer_id()
     for homeowner in HOMEOWNERS:
         existing = get_homeowner_record(homeowner["token"])
         if existing:
             continue
-        save_homeowner(dict(homeowner))
+        record = dict(homeowner)
+        record.setdefault("loan_officer_id", officer_id)
+        save_homeowner(record)
 
 
 def reset_tables() -> None:
@@ -976,8 +1293,30 @@ def reset_tables() -> None:
         con.execute("DELETE FROM hw_comps")
         con.execute("DELETE FROM api_usage_log")
         con.execute("DELETE FROM digest_sends")
+        con.execute("DELETE FROM lo_notification_log")
         con.execute("DELETE FROM hw_homeowners WHERE scenario = 'imported' OR scenario IS NULL")
+        default_email = DEFAULT_LOAN_OFFICER["email"]
+        con.execute("DELETE FROM loan_officers WHERE lower(email) != lower(?)", (default_email,))
+        con.execute(
+            """
+            UPDATE loan_officers SET
+                instant_alerts_enabled = 1,
+                daily_recap_enabled = 1,
+                weekly_recap_enabled = 1
+            WHERE lower(email) = lower(?)
+            """,
+            (default_email,),
+        )
         con.commit()
     finally:
         con.close()
+    _seed_default_loan_officer()
+    officer_id = default_loan_officer_id()
+    if officer_id:
+        con = _connect()
+        try:
+            con.execute("UPDATE hw_homeowners SET loan_officer_id = ?", (officer_id,))
+            con.commit()
+        finally:
+            con.close()
     _seed_homeowners()

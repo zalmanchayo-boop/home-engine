@@ -15,6 +15,7 @@ from ..store import (
     get_homeowner_record,
     save_homeowner,
 )
+from .loan_officers import resolve_loan_officer_id
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -133,6 +134,8 @@ def normalize_homeowner(payload: dict, existing: dict | None = None) -> dict[str
         "bigin_contact_id": payload.get("bigin_contact_id")
         or payload.get("biginContactId")
         or (existing or {}).get("bigin_contact_id"),
+        "loan_officer_id": resolve_loan_officer_id(payload, existing),
+        "phone": str(payload.get("phone") or (existing or {}).get("phone") or "").strip(),
     }
 
 
@@ -162,6 +165,22 @@ def upsert_homeowner(payload: dict) -> dict[str, Any]:
                 first, last = _split_name(payload)
                 record["first_name"] = first
                 record["last_name"] = last
+    if existing and not (
+        payload.get("address")
+        or payload.get("street")
+        or payload.get("street_address")
+        or payload.get("city")
+        or payload.get("name")
+        or payload.get("first_name")
+        or payload.get("firstName")
+    ):
+        # Assignment-only updates keep the stored property facts.
+        record["first_name"] = existing["first_name"]
+        record["last_name"] = existing["last_name"]
+        record["address"] = existing["address"]
+        record["city"] = existing["city"]
+        record["state"] = existing["state"]
+        record["zip"] = existing["zip"]
     saved = save_homeowner(record)
     saved["dashboard_path"] = f"/d/{saved['token']}"
     saved["full_address"] = full_address(saved)
