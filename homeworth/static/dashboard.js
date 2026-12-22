@@ -1,12 +1,24 @@
 (function () {
   var boot = JSON.parse(document.getElementById("hw-boot").textContent);
   var token = boot.token;
-  var timer = null;
-  var valueTimer = null;
+  var history = boot.history || [];
+  var cashout = boot.cashout || { slides: [] };
+  var purchasing = boot.purchasing || {};
+  var refiCards = boot.refiCards || { cards: [] };
+  var state = boot.state || {};
+  var extraTimer = null;
   var lastTick = 0;
   var buckets = {};
-  var cltv = 0.8;
-  var downPct = 20;
+  var tuneValue = Number(state.value) || Number(boot.baseValue) || 0;
+  var tuneMin = Number(state.valueMin) || 0;
+  var tuneMax = Number(state.valueMax) || 0;
+  var tuneStep = Number(state.valueStep) || 10000;
+  var slideIndex = 0;
+  var detailIntent = "ask_question";
+  var rulerDragging = false;
+  var rulerStartX = 0;
+  var rulerStartValue = 0;
+  var chartHolding = false;
 
   function triggerHaptic() {
     try {
@@ -48,203 +60,418 @@
     return sign + "$" + Math.abs(rounded).toLocaleString("en-US");
   }
 
+  function postEvent(eventType, detail, intent) {
+    return fetch("/api/hw/" + token + "/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventType: eventType, detail: detail || eventType, intent: intent || "" }),
+    }).catch(function () {});
+  }
+
   function apply(data) {
     var binds = data.binds || {};
     document.querySelectorAll("[data-k]").forEach(function (el) {
       var key = el.getAttribute("data-k");
       if (Object.prototype.hasOwnProperty.call(binds, key)) el.textContent = binds[key];
     });
-    var state = data.state || {};
+    var next = data.state || {};
     var equity = document.getElementById("bar-equity");
     var balance = document.getElementById("bar-balance");
-    var timeline = document.getElementById("bar-timeline");
-    if (equity && state.equityPct != null) equity.style.width = state.equityPct + "%";
-    if (balance && state.equityPct != null) balance.style.width = Math.max(0, 100 - state.equityPct) + "%";
-    if (timeline && state.timelinePct != null) timeline.style.width = state.timelinePct + "%";
-    if (state.cltv != null) cltv = Number(state.cltv);
-    if (state.downPct != null) downPct = Number(state.downPct);
-    document.querySelectorAll("[data-cltv]").forEach(function (el) {
-      var on = Number(el.getAttribute("data-cltv")) === Number(state.cltv);
-      el.classList.toggle("on", on);
-      el.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    document.querySelectorAll("[data-down]").forEach(function (el) {
-      var on = Number(el.getAttribute("data-down")) === Number(state.downPct);
-      el.classList.toggle("on", on);
-      el.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    document.querySelectorAll("[data-extra]").forEach(function (el) {
-      var on = Number(el.getAttribute("data-extra")) === Number(state.extraMonthly);
-      el.classList.toggle("on", on);
-      el.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    document.querySelectorAll("[data-vote]").forEach(function (el) {
-      var on = el.getAttribute("data-vote") === state.vote;
-      el.classList.toggle("on", on);
-      el.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    var draw = document.getElementById("draw");
-    if (draw && state.drawMax != null) {
-      draw.max = String(Math.max(0, Math.round(state.drawMax)));
-      if (Number(draw.value) > Number(draw.max)) draw.value = draw.max;
-      buckets.draw = Math.round(Number(draw.value) / 500);
-    }
+    if (equity && next.equityPct != null) equity.style.width = next.equityPct + "%";
+    if (balance && next.equityPct != null) balance.style.width = Math.max(0, 100 - next.equityPct) + "%";
+    if (data.history) history = data.history;
+    if (data.cashout) cashout = data.cashout;
+    if (data.purchasing) purchasing = data.purchasing;
+    if (data.refiCards) refiCards = data.refiCards;
+    if (next.value != null) tuneValue = Number(next.value);
+    if (next.valueMin != null) tuneMin = Number(next.valueMin);
+    if (next.valueMax != null) tuneMax = Number(next.valueMax);
+    if (next.valueStep != null) tuneStep = Number(next.valueStep);
     var extra = document.getElementById("extra");
-    if (extra && state.extraMonthly != null) {
-      extra.value = String(state.extraMonthly);
-      buckets.extra = Math.round(Number(extra.value) / 25);
+    if (extra && next.extraMonthly != null) extra.value = String(next.extraMonthly);
+    drawChart();
+    renderRuler();
+    renderSlide(slideIndex, false);
+  }
+
+  function openModal(id) {
+    var modal = document.getElementById(id);
+    if (modal) modal.hidden = false;
+  }
+
+  function closeModal(id) {
+    var modal = document.getElementById(id);
+    if (modal) modal.hidden = true;
+  }
+
+  function drawChart(activeIndex) {
+    var svg = document.getElementById("value-chart");
+    if (!svg || !history.length) return;
+    var w = 360;
+    var h = 180;
+    var padX = 18;
+    var padY = 18;
+    var values = history.map(function (point) { return Number(point.value) || 0; });
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    if (max === min) max = min + 1;
+    function xAt(i) {
+      return padX + (i / Math.max(history.length - 1, 1)) * (w - padX * 2);
     }
-    var tune = document.getElementById("tune");
-    if (tune && state.value != null) {
-      if (state.valueMin != null) tune.min = String(Math.round(state.valueMin));
-      if (state.valueMax != null) tune.max = String(Math.round(state.valueMax));
-      tune.value = String(Math.round(state.value));
-      buckets.tune = Math.round(Number(tune.value) / (Number(tune.step) || 10000));
+    function yAt(v) {
+      return padY + (1 - (v - min) / (max - min)) * (h - padY * 2 - 16);
+    }
+    var line = history.map(function (point, i) {
+      return (i ? "L" : "M") + xAt(i).toFixed(1) + " " + yAt(point.value).toFixed(1);
+    }).join(" ");
+    var area = line + " L" + xAt(history.length - 1).toFixed(1) + " " + (h - 16) + " L" + xAt(0).toFixed(1) + " " + (h - 16) + " Z";
+    var first = history[0];
+    var last = history[history.length - 1];
+    var marks = "";
+    if (activeIndex != null && history[activeIndex]) {
+      marks = '<circle cx="' + xAt(activeIndex).toFixed(1) + '" cy="' + yAt(history[activeIndex].value).toFixed(1) +
+        '" r="5" fill="#2d3a50"></circle>';
+    }
+    svg.innerHTML =
+      '<path d="' + area + '" fill="#d8b579" opacity=".28"></path>' +
+      '<path d="' + line + '" fill="none" stroke="#9f8451" stroke-width="3" stroke-linecap="round"></path>' +
+      marks +
+      '<text x="' + padX + '" y="' + (h - 2) + '" fill="#465660" font-size="11">' + (first.label || "") + "</text>" +
+      '<text x="' + (w - padX) + '" y="' + (h - 2) + '" fill="#465660" font-size="11" text-anchor="end">' + (last.label || "") + "</text>";
+  }
+
+  function chartIndexFromEvent(event) {
+    var svg = document.getElementById("value-chart");
+    var rect = svg.getBoundingClientRect();
+    var clientX = event.touches ? event.touches[0].clientX : event.clientX;
+    var ratio = (clientX - rect.left) / Math.max(rect.width, 1);
+    var index = Math.round(ratio * (history.length - 1));
+    return Math.max(0, Math.min(history.length - 1, index));
+  }
+
+  function showChartPoint(index) {
+    var tip = document.getElementById("chart-tip");
+    var point = history[index];
+    if (!tip || !point) return;
+    drawChart(index);
+    tip.hidden = false;
+    tip.textContent = point.label + " · " + money(point.value);
+    tip.style.left = ((index / Math.max(history.length - 1, 1)) * 100) + "%";
+    hapticDetent("chart", index, 1);
+  }
+
+  function hideChartPoint() {
+    var tip = document.getElementById("chart-tip");
+    if (tip) tip.hidden = true;
+    drawChart();
+  }
+
+  function renderRuler() {
+    var track = document.getElementById("ruler-track");
+    var live = document.getElementById("tune-live");
+    var useBtn = document.getElementById("use-tune");
+    if (!track) return;
+    var px = 16;
+    var html = "";
+    var index = 0;
+    for (var value = tuneMin; value <= tuneMax + 1; value += tuneStep) {
+      var major = index % 4 === 0;
+      var left = index * px;
+      html += '<div class="ruler-tick' + (major ? " major" : "") + '" style="left:' + left + 'px">';
+      if (major) {
+        var label = value >= 1000000
+          ? "$" + (value / 1000000).toFixed(2).replace(/0$/, "").replace(/\.$/, "") + "m"
+          : "$" + Math.round(value / 1000) + "k";
+        html += "<span>" + label + "</span>";
+      }
+      html += "</div>";
+      index += 1;
+    }
+    track.innerHTML = html;
+    var offset = ((tuneValue - tuneMin) / tuneStep) * 16;
+    track.style.transform = "translateX(" + (-offset) + "px)";
+    if (live) live.textContent = money(tuneValue);
+    if (useBtn) useBtn.textContent = "Use " + money(tuneValue);
+    var expertAmount = document.getElementById("expert-amount");
+    if (expertAmount) expertAmount.textContent = money(tuneValue);
+  }
+
+  function setTune(next) {
+    var snapped = Math.round(next / tuneStep) * tuneStep;
+    snapped = Math.max(tuneMin, Math.min(tuneMax, snapped));
+    if (snapped === tuneValue) {
+      renderRuler();
+      return;
+    }
+    tuneValue = snapped;
+    hapticDetent("tune", tuneValue, tuneStep);
+    renderRuler();
+  }
+
+  function renderSlide(index, log) {
+    var slides = cashout.slides || [];
+    if (!slides.length) return;
+    slideIndex = (index + slides.length) % slides.length;
+    var slide = slides[slideIndex];
+    var title = document.getElementById("cash-title");
+    var checks = document.getElementById("cash-checks");
+    if (title) title.textContent = slide.title;
+    if (checks) {
+      checks.innerHTML = (slide.checks || []).map(function (item) {
+        return '<li><span class="check">✓</span><span>' + item.replace(/</g, "&lt;") + "</span></li>";
+      }).join("");
+    }
+    document.querySelectorAll("#cash-dots .dot").forEach(function (dot, i) {
+      dot.classList.toggle("on", i === slideIndex);
+    });
+    if (log) {
+      triggerHaptic();
+      postEvent("carousel_swipe", slide.title, slide.id);
     }
   }
 
-  function body() {
-    return {
-      extraMonthly: Number(document.getElementById("extra").value),
-      cltv: cltv,
-      draw: Number(document.getElementById("draw").value),
-      downPct: downPct,
-      tunedValue: Number(document.getElementById("tune").value),
-      valueVote: "custom",
-    };
-  }
-
-  function post(url, payload, isValue) {
-    return fetch(url, {
+  function sendCta(intent, statusEl) {
+    return fetch("/api/hw/" + token + "/cta", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ intent: intent }),
     }).then(function (response) {
-      if (!response.ok) throw new Error("save failed");
+      return response.json().then(function (data) {
+        if (!response.ok) throw new Error("cta");
+        if (statusEl) {
+          statusEl.hidden = false;
+          statusEl.textContent = data.message || "Saved.";
+        }
+        return data;
+      });
+    }).catch(function () {
+      if (statusEl) {
+        statusEl.hidden = false;
+        statusEl.textContent = "Could not save that request. Nothing was sent.";
+      }
+    });
+  }
+
+  drawChart();
+  renderRuler();
+  buckets.tune = Math.round(tuneValue / tuneStep);
+
+  document.getElementById("open-tune").addEventListener("click", function () {
+    triggerHaptic();
+    openModal("tune-modal");
+    renderRuler();
+    postEvent("tune_open", "Tune value");
+  });
+  document.getElementById("open-calc").addEventListener("click", function () {
+    triggerHaptic();
+    openModal("calc-modal");
+    postEvent("calc_open", "View Calculation");
+  });
+  document.getElementById("open-pulse").addEventListener("click", function () {
+    triggerHaptic();
+    openModal("pulse-modal");
+    postEvent("market_pulse", document.querySelector("[data-k=zipPulse]").textContent);
+  });
+
+  document.querySelectorAll("[data-close]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      closeModal(btn.getAttribute("data-close"));
+    });
+  });
+  document.querySelectorAll(".modal").forEach(function (modal) {
+    modal.addEventListener("click", function (event) {
+      if (event.target === modal) modal.hidden = true;
+    });
+  });
+
+  document.getElementById("use-tune").addEventListener("click", function () {
+    triggerHaptic();
+    fetch("/api/hw/" + token + "/value-feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vote: "custom", valueVote: "custom", tunedValue: tuneValue }),
+    }).then(function (response) {
+      if (!response.ok) throw new Error("tune");
       return response.json();
     }).then(function (data) {
       apply(data);
-      var status = document.getElementById("scenario-status");
-      if (status && !isValue) status.textContent = "";
-      return data;
+      closeModal("tune-modal");
     }).catch(function () {
       var status = document.getElementById("scenario-status");
       if (status) status.textContent = "Could not update. Refresh and try again.";
     });
-  }
+  });
 
-  function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(function () {
-      post("/api/hw/" + token + "/scenario", body(), false);
-    }, 280);
-  }
+  document.getElementById("expert-opinion").addEventListener("change", function () {
+    if (!this.checked) return;
+    triggerHaptic();
+    postEvent("expert_opinion", "Want an expert opinion · " + money(tuneValue), "expert_review");
+    sendCta("expert_review", document.getElementById("cta-status"));
+  });
 
-  function postValue(vote, tuned) {
-    var payload = body();
-    payload.valueVote = vote;
-    payload.vote = vote;
-    if (vote === "custom") payload.tunedValue = tuned;
-    else delete payload.tunedValue;
-    return post("/api/hw/" + token + "/value-feedback", payload, true);
+  var ruler = document.getElementById("ruler");
+  function rulerX(event) {
+    return event.touches ? event.touches[0].clientX : event.clientX;
   }
+  function rulerDown(event) {
+    rulerDragging = true;
+    rulerStartX = rulerX(event);
+    rulerStartValue = tuneValue;
+    event.preventDefault();
+  }
+  function rulerMove(event) {
+    if (!rulerDragging) return;
+    var dx = rulerX(event) - rulerStartX;
+    setTune(rulerStartValue - (dx / 16) * tuneStep);
+    event.preventDefault();
+  }
+  function rulerUp() {
+    rulerDragging = false;
+  }
+  ruler.addEventListener("pointerdown", rulerDown);
+  window.addEventListener("pointermove", rulerMove);
+  window.addEventListener("pointerup", rulerUp);
+  ruler.addEventListener("keydown", function (event) {
+    if (event.key === "ArrowLeft") setTune(tuneValue - tuneStep);
+    if (event.key === "ArrowRight") setTune(tuneValue + tuneStep);
+  });
+
+  var chart = document.getElementById("value-chart");
+  function chartDown(event) {
+    chartHolding = true;
+    showChartPoint(chartIndexFromEvent(event));
+    postEvent("graph_scrub", "Tap + hold on graph");
+    event.preventDefault();
+  }
+  function chartMove(event) {
+    if (!chartHolding) return;
+    showChartPoint(chartIndexFromEvent(event));
+    event.preventDefault();
+  }
+  function chartUp() {
+    if (!chartHolding) return;
+    chartHolding = false;
+    hideChartPoint();
+  }
+  chart.addEventListener("pointerdown", chartDown);
+  window.addEventListener("pointermove", chartMove);
+  window.addEventListener("pointerup", chartUp);
+
+  document.querySelectorAll("[data-tile]").forEach(function (tile) {
+    tile.addEventListener("click", function () {
+      triggerHaptic();
+      var id = tile.getAttribute("data-tile");
+      var titles = {
+        buy_home: "Purchase a new home",
+        buy_invest: "Buy an investment property",
+        rent_buy: "Rent home & buy another",
+        sell_cash: "Sell & pocket the cash",
+      };
+      var notes = {
+        buy_home: purchasing.buy_home_note,
+        buy_invest: purchasing.buy_invest_note,
+        rent_buy: purchasing.rent_buy_note,
+        sell_cash: purchasing.sell_cash_note,
+      };
+      var amounts = {
+        buy_home: purchasing.buy_home,
+        buy_invest: purchasing.buy_invest,
+        rent_buy: purchasing.rent_buy,
+        sell_cash: purchasing.sell_cash,
+      };
+      var intents = {
+        buy_home: "ask_purchase",
+        buy_invest: "ask_invest",
+        rent_buy: "ask_rent_buy",
+        sell_cash: "ask_sell",
+      };
+      document.getElementById("detail-title").textContent = titles[id] || "Details";
+      document.getElementById("detail-amount").textContent = money(amounts[id]);
+      document.getElementById("detail-copy").textContent = notes[id] || "";
+      detailIntent = intents[id] || "ask_question";
+      document.getElementById("detail-status").hidden = true;
+      openModal("detail-modal");
+      postEvent("tile_tap", titles[id], id);
+    });
+  });
+
+  document.querySelectorAll("[data-refi]").forEach(function (card) {
+    card.addEventListener("click", function () {
+      triggerHaptic();
+      var index = Number(card.getAttribute("data-refi")) - 1;
+      var item = (refiCards.cards || [])[index] || {};
+      document.getElementById("detail-title").textContent = item.label || "Refinance";
+      document.getElementById("detail-amount").textContent = item.amount || "";
+      document.getElementById("detail-copy").textContent = item.detail || item.note || "";
+      detailIntent = "ask_refi";
+      document.getElementById("detail-status").hidden = true;
+      openModal("detail-modal");
+      postEvent("refi_tap", item.label || "Refinance", item.id);
+    });
+  });
+
+  document.getElementById("detail-cta").addEventListener("click", function () {
+    triggerHaptic();
+    sendCta(detailIntent, document.getElementById("detail-status"));
+  });
+
+  document.getElementById("cash-prev").addEventListener("click", function () {
+    renderSlide(slideIndex - 1, true);
+  });
+  document.getElementById("cash-next").addEventListener("click", function () {
+    renderSlide(slideIndex + 1, true);
+  });
+  document.querySelectorAll("#cash-dots .dot").forEach(function (dot) {
+    dot.addEventListener("click", function () {
+      renderSlide(Number(dot.getAttribute("data-slide")), true);
+    });
+  });
+
+  var cashCard = document.getElementById("cashout");
+  var swipeX = null;
+  cashCard.addEventListener("pointerdown", function (event) {
+    swipeX = event.clientX;
+  });
+  cashCard.addEventListener("pointerup", function (event) {
+    if (swipeX == null) return;
+    var dx = event.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) < 40) return;
+    renderSlide(slideIndex + (dx < 0 ? 1 : -1), true);
+  });
 
   var extra = document.getElementById("extra");
-  var draw = document.getElementById("draw");
-  var tune = document.getElementById("tune");
-  buckets.extra = Math.round(Number(extra.value) / 25);
-  buckets.draw = Math.round(Number(draw.value) / 500);
-  buckets.tune = Math.round(Number(tune.value) / (Number(tune.step) || 10000));
-  document.querySelectorAll("[data-cltv].on").forEach(function (el) { cltv = Number(el.getAttribute("data-cltv")); });
-  document.querySelectorAll("[data-down].on").forEach(function (el) { downPct = Number(el.getAttribute("data-down")); });
-
   extra.addEventListener("input", function () {
     hapticDetent("extra", extra.value, 25);
-    document.querySelectorAll("[data-extra]").forEach(function (el) {
-      var on = Number(el.getAttribute("data-extra")) === Number(extra.value);
-      el.classList.toggle("on", on);
-    });
     var out = document.querySelector("[data-k=extraLabel]");
     if (out) out.textContent = money(extra.value);
-    schedule();
-  });
-  draw.addEventListener("input", function () {
-    hapticDetent("draw", draw.value, 500);
-    var out = document.querySelector("[data-k=drawAmount]");
-    if (out) out.textContent = money(draw.value);
-    schedule();
-  });
-  tune.addEventListener("input", function () {
-    hapticDetent("tune", tune.value, Number(tune.step) || 10000);
-    clearTimeout(valueTimer);
-    valueTimer = setTimeout(function () {
-      postValue("custom", Number(tune.value));
+    clearTimeout(extraTimer);
+    extraTimer = setTimeout(function () {
+      fetch("/api/hw/" + token + "/scenario", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ extraMonthly: Number(extra.value), tunedValue: tuneValue, valueVote: "custom" }),
+      }).then(function (response) {
+        if (!response.ok) throw new Error("scenario");
+        return response.json();
+      }).then(apply).catch(function () {
+        var status = document.getElementById("scenario-status");
+        if (status) status.textContent = "Could not update. Refresh and try again.";
+      });
     }, 280);
-  });
-
-  document.querySelectorAll("[data-extra]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      triggerHaptic();
-      extra.value = btn.getAttribute("data-extra");
-      buckets.extra = Math.round(Number(extra.value) / 25);
-      schedule();
-    });
-  });
-  document.querySelectorAll("[data-cltv]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      triggerHaptic();
-      cltv = Number(btn.getAttribute("data-cltv"));
-      schedule();
-    });
-  });
-  document.querySelectorAll("[data-down]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      triggerHaptic();
-      downPct = Number(btn.getAttribute("data-down"));
-      schedule();
-    });
-  });
-  document.querySelectorAll("[data-vote]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      triggerHaptic();
-      postValue(btn.getAttribute("data-vote"));
-    });
-  });
-  document.getElementById("tune-minus").addEventListener("click", function () {
-    triggerHaptic();
-    var step = Number(tune.step) || 10000;
-    tune.value = String(Math.max(Number(tune.min), Number(tune.value) - step));
-    buckets.tune = Math.round(Number(tune.value) / step);
-    postValue("custom", Number(tune.value));
-  });
-  document.getElementById("tune-plus").addEventListener("click", function () {
-    triggerHaptic();
-    var step = Number(tune.step) || 10000;
-    tune.value = String(Math.min(Number(tune.max), Number(tune.value) + step));
-    buckets.tune = Math.round(Number(tune.value) / step);
-    postValue("custom", Number(tune.value));
   });
 
   document.querySelectorAll("[data-cta]").forEach(function (button) {
-    button.addEventListener("click", function () {
-      triggerHaptic();
+    button.addEventListener("click", function (event) {
       var intent = button.getAttribute("data-cta");
+      if (button.tagName === "A") {
+        sendCta(intent, document.getElementById("cta-status"));
+        return;
+      }
+      event.preventDefault();
+      triggerHaptic();
       button.disabled = true;
-      var box = document.getElementById("cta-status");
-      fetch("/api/hw/" + token + "/cta", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intent: intent }),
-      }).then(function (response) {
-        return response.json().then(function (data) {
-          if (!response.ok) throw new Error("cta");
-          box.hidden = false;
-          box.textContent = data.message || "Saved.";
-        });
-      }).catch(function () {
-        box.hidden = false;
-        box.textContent = "Could not save that request. Nothing was sent.";
-      }).then(function () {
+      sendCta(intent, document.getElementById("cta-status")).then(function () {
         button.disabled = false;
       });
     });

@@ -9,7 +9,7 @@ from pmi import pmi_info
 
 import v1
 from .amort import add_months, loan_pi, payments_made, project_payoff, walk_balance
-from .fmt import money, percent, rate
+from .fmt import compact_money, money, percent, rate
 from .seed import full_address, full_name
 
 SELLING_COST_PCT = 0.06
@@ -117,6 +117,32 @@ def build_report(
         compare=compare,
         down_pct=assumptions.down_pct,
     )
+    value_history = _value_history(
+        purchase_price=float(homeowner["purchase_price"]),
+        purchase_date=_parse_date(homeowner["purchase_date"]),
+        current_value=value,
+        as_of=as_of,
+    )
+    purchasing = _purchasing_block(
+        tradeup=tradeup,
+        heloc_available=next(tier["available"] for tier in heloc["tiers"] if abs(tier["cltv"] - 0.80) < 1e-9),
+        equity=equity,
+    )
+    cashout = _cashout_block(
+        equity=equity,
+        heloc_available=next(tier["available"] for tier in heloc["tiers"] if abs(tier["cltv"] - 0.80) < 1e-9),
+        note_rate=note_rate,
+    )
+    refi_cards = _refi_cards(
+        balance=balance,
+        note_rate=note_rate,
+        contractual=contractual,
+        compare=compare,
+        remaining_months=max(term_months - made, 0),
+        heloc_available=cashout["available"],
+        pmi=refi["pmi"],
+        credit=homeowner.get("credit"),
+    )
 
     report = {
         "homeowner": {
@@ -142,6 +168,7 @@ def build_report(
             "note_rate": note_rate,
             "loan_amount": original,
             "purchase_price": float(homeowner["purchase_price"]),
+            "purchase_date": homeowner["purchase_date"],
             "first_payment": homeowner["first_payment"],
         },
         "month": f"{as_of.year:04d}-{as_of.month:02d}",
@@ -167,6 +194,10 @@ def build_report(
         "heloc": heloc,
         "refi": refi,
         "tradeup": tradeup,
+        "history": value_history,
+        "purchasing": purchasing,
+        "cashout": cashout,
+        "refi_cards": refi_cards,
         "assumptions": {
             "extra_monthly": assumptions.extra_monthly,
             "cltv": heloc["cltv"],
@@ -196,9 +227,14 @@ def build_report(
         "value": value,
         "baseValue": base_value,
         "vote": assumptions.value_vote or "spot_on",
-        "valueMin": round(base_value * 0.8),
-        "valueMax": round(base_value * 1.2),
-        "valueStep": 10000,
+        "valueMin": int(round(base_value * 0.85 / (5000 if base_value < 1_500_000 else 10000)) * (5000 if base_value < 1_500_000 else 10000)),
+        "valueMax": int(round(base_value * 1.15 / (5000 if base_value < 1_500_000 else 10000)) * (5000 if base_value < 1_500_000 else 10000)),
+        "valueStep": 5000 if base_value < 1_500_000 else 10000,
+        "valueLow": float(valuation.value_low),
+        "valueHigh": float(valuation.value_high),
+        "gainPct": round(((value - float(homeowner["purchase_price"])) / float(homeowner["purchase_price"])) * 100, 1)
+        if homeowner["purchase_price"]
+        else 0,
     }
     report["figures"] = {
         "value": value,
@@ -219,6 +255,11 @@ def build_report(
         "tradeup_price": tradeup["price"],
         "tradeup_housing": tradeup["housing"],
         "net_proceeds": tradeup["net_proceeds"],
+        "cashout_available": cashout["available"],
+        "buy_home": purchasing["buy_home"],
+        "buy_invest": purchasing["buy_invest"],
+        "rent_buy": purchasing["rent_buy"],
+        "sell_cash": purchasing["sell_cash"],
     }
     return report
 
@@ -539,7 +580,288 @@ def _binds(report: dict) -> dict[str, str]:
         "verdict": _verdict(report["homeowner"]["note_rate"], refi),
         "keepRate": f"Keep your {rate(report['homeowner']['note_rate'])} rate",
         "helocAvail": money(heloc["draw_max"]),
+        "gainBadge": _gain_badge(report),
+        "purchaseYear": report["homeowner"]["purchase_date"][:4],
+        "zipPulse": _zip_pulse(report["homeowner"]["zip"]),
+        "zipCode": report["homeowner"]["zip"],
+        "buyHome": compact_money(report["purchasing"]["buy_home"]),
+        "buyInvest": compact_money(report["purchasing"]["buy_invest"]),
+        "rentBuy": compact_money(report["purchasing"]["rent_buy"]),
+        "sellCash": compact_money(report["purchasing"]["sell_cash"]),
+        "buyHomeFull": money(report["purchasing"]["buy_home"]),
+        "buyInvestFull": money(report["purchasing"]["buy_invest"]),
+        "rentBuyFull": money(report["purchasing"]["rent_buy"]),
+        "sellCashFull": money(report["purchasing"]["sell_cash"]),
+        "refiTitle": report["refi_cards"]["title"],
+        "refi1Label": report["refi_cards"]["cards"][0]["label"],
+        "refi1Amount": report["refi_cards"]["cards"][0]["amount"],
+        "refi1Rate": report["refi_cards"]["cards"][0]["rate"],
+        "refi1Note": report["refi_cards"]["cards"][0]["note"],
+        "refi2Label": report["refi_cards"]["cards"][1]["label"],
+        "refi2Amount": report["refi_cards"]["cards"][1]["amount"],
+        "refi2Rate": report["refi_cards"]["cards"][1]["rate"],
+        "refi2Note": report["refi_cards"]["cards"][1]["note"],
+        "refi3Label": report["refi_cards"]["cards"][2]["label"],
+        "refi3Amount": report["refi_cards"]["cards"][2]["amount"],
+        "refi3Rate": report["refi_cards"]["cards"][2]["rate"],
+        "refi3Note": report["refi_cards"]["cards"][2]["note"],
+        "cashAvail": money(report["cashout"]["available"]),
+        "cashLead": report["cashout"]["lead"],
+        "tuneUse": f"Use {money(val['value'])}",
+        "lowRange": money(val["value_low"]),
+        "highRange": money(val["value_high"]),
+        "principalShare": percent(payoff["principal_share"], 0),
+        "paymentsMade": str(report["loan"]["payments_made"]),
+        "originalLoan": money(report["homeowner"]["loan_amount"]),
+        "purchasePrice": money(report["homeowner"]["purchase_price"]),
     }
+
+
+def _gain_badge(report: dict) -> str:
+    purchase = float(report["homeowner"]["purchase_price"] or 0)
+    value = float(report["valuation"]["value"] or 0)
+    year = str(report["homeowner"]["purchase_date"])[:4]
+    if purchase <= 0:
+        return f"Since purchased in {year}"
+    pct = round(((value - purchase) / purchase) * 100)
+    arrow = "▲" if pct >= 0 else "▼"
+    sign = "+" if pct >= 0 else ""
+    return f"{arrow} {sign}{pct}% since purchased in {year}"
+
+
+def _zip_pulse(zip_code: str) -> str:
+    pulses = {
+        "11215": "11215 is in demand and holding steady",
+        "11216": "11216 is active and holding steady",
+        "11209": "11209 is balanced and holding steady",
+    }
+    return pulses.get(str(zip_code), f"{zip_code} is holding steady")
+
+
+def _value_history(*, purchase_price: float, purchase_date: date, current_value: float, as_of: date) -> list[dict]:
+    """Illustrative path from purchase price to the current estimate. Not a live AVM series."""
+    months = (as_of.year - purchase_date.year) * 12 + (as_of.month - purchase_date.month)
+    months = max(months, 2)
+    span = current_value - purchase_price
+    points = []
+    for index in range(months + 1):
+        t = index / months
+        eased = t * t * (3 - 2 * t)
+        wiggle = 0.0 if index in (0, months) else 0.018 * math.sin(index / 3.4) * span
+        stamp = add_months(purchase_date.replace(day=1), index)
+        points.append(
+            {
+                "t": f"{stamp.year:04d}-{stamp.month:02d}",
+                "label": stamp.strftime("%b %Y"),
+                "value": round(purchase_price + span * eased + wiggle),
+            }
+        )
+    points[0]["value"] = round(purchase_price)
+    points[-1]["value"] = round(current_value)
+    return points
+
+
+def _purchasing_block(*, tradeup: dict, heloc_available: float, equity: float) -> dict:
+    invest = round(heloc_available / 0.25, 2) if heloc_available > 1000 else 0.0
+    rent_buy = round(heloc_available / 0.20, 2) if heloc_available > 1000 else 0.0
+    return {
+        "buy_home": float(tradeup["price"] or 0),
+        "buy_invest": invest,
+        "rent_buy": rent_buy,
+        "sell_cash": float(tradeup["net_proceeds"] or 0),
+        "heloc_available": heloc_available,
+        "equity": equity,
+        "buy_home_note": tradeup["note"],
+        "buy_invest_note": (
+            f"If {money(heloc_available)} of illustrated equity were a 25% down payment, "
+            f"the next investment property price is about {money(invest)}. "
+            "This keeps the current home and is an illustration, not a loan offer."
+        ),
+        "rent_buy_note": (
+            f"If the current home were rented and {money(heloc_available)} were a 20% down payment, "
+            f"the next primary-home price is about {money(rent_buy)}. "
+            "Rent, vacancy, and qualifying rules are not included. This is an illustration."
+        ),
+        "sell_cash_note": (
+            f"After an illustrated 6% selling cost and loan payoff, estimated cash at closing is "
+            f"{money(tradeup['net_proceeds'])}. Selling fees, commissions, and title costs vary."
+        ),
+    }
+
+
+def _cashout_block(*, equity: float, heloc_available: float, note_rate: float) -> dict:
+    available = round(min(max(heloc_available, 0.0), max(equity, 0.0) * 0.75), 2)
+    lead = f"{money(available)} available — keep your {rate(note_rate)} rate"
+    slides = [
+        {
+            "id": "emergency",
+            "title": "Create an emergency reserve",
+            "amount": available,
+            "checks": [
+                f"With illustrated equity, about {money(available)} could be available to work with.",
+                "A HELOC or cash-out illustration can keep the first-mortgage rate in place.",
+                "Leave a cushion of equity in the home and use the funds for true emergencies.",
+            ],
+        },
+        {
+            "id": "renovation",
+            "title": "Home renovation",
+            "amount": available,
+            "checks": [
+                "Kitchen, bath, or systems work can be planned against illustrated equity.",
+                "Keeping the current first-mortgage rate avoids resetting a low note.",
+                "This is an estimate of capacity, not a contractor bid or a credit decision.",
+            ],
+        },
+        {
+            "id": "debt",
+            "title": "Consolidate high-rate debt",
+            "amount": available,
+            "checks": [
+                "Illustrated equity can be compared with higher-rate revolving balances.",
+                "A second lien is still a loan secured by the home.",
+                "Ask about total cost, not only the monthly payment.",
+            ],
+        },
+        {
+            "id": "invest",
+            "title": "Investment down payment",
+            "amount": available,
+            "checks": [
+                "Some owners use illustrated equity toward a down payment on another property.",
+                "Qualifying, reserves, and occupancy rules still apply.",
+                "This snapshot does not include rental income or vacancy.",
+            ],
+        },
+    ]
+    return {"available": available, "lead": lead, "slides": slides}
+
+
+def _interest_over(balance: float, annual_rate: float, payment: float, months: int) -> float:
+    walked = walk_balance(balance, annual_rate, payment, months)
+    return float(walked["interest_paid"])
+
+
+def _refi_cards(
+    *,
+    balance: float,
+    note_rate: float,
+    contractual: float,
+    compare: float,
+    remaining_months: int,
+    heloc_available: float,
+    pmi: dict,
+    credit: str | None,
+) -> dict:
+    rate_15 = max(compare - 0.25, 2.5)
+    rate_arm = max(compare - 0.50, 2.5)
+    pi_30 = loan_pi(balance, compare, 30, credit) if balance > 0 else 0.0
+    pi_15 = loan_pi(balance, rate_15, 15, credit) if balance > 0 else 0.0
+    pi_arm = loan_pi(balance, rate_arm, 30, credit) if balance > 0 else 0.0
+    save_30 = contractual - pi_30
+    horizon_30 = min(120, max(remaining_months, 1))
+    horizon_arm = min(60, max(remaining_months, 1))
+    current_int_10 = _interest_over(balance, note_rate, contractual, horizon_30)
+    new_int_30 = _interest_over(balance, compare, pi_30, horizon_30)
+    new_int_15 = _interest_over(balance, rate_15, pi_15, horizon_30)
+    new_int_arm = _interest_over(balance, rate_arm, pi_arm, horizon_arm)
+    current_int_5 = _interest_over(balance, note_rate, contractual, horizon_arm)
+    saved_30 = current_int_10 - new_int_30
+    saved_15 = current_int_10 - new_int_15
+    saved_arm = current_int_5 - new_int_arm
+
+    keep_rate = save_30 <= 25
+    if pmi["original_monthly"] > 0 and pmi["removable"]:
+        title = "PMI may be ready to drop"
+    elif keep_rate:
+        title = f"Your {rate(note_rate)} rate is hard to beat"
+    else:
+        title = "What could a refi save you?"
+
+    def saved_label(amount: float, years: int) -> str:
+        if amount > 500:
+            return f"+{compact_money(amount)} illustrated interest over {years} yrs"
+        if amount < -500:
+            return f"{compact_money(abs(amount))} more illustrated interest over {years} yrs"
+        return "About the same illustrated interest"
+
+    if keep_rate:
+        cards = [
+            {
+                "id": "keep",
+                "label": f"Keep {rate(note_rate)} + HELOC",
+                "amount": compact_money(heloc_available),
+                "rate": rate(note_rate),
+                "note": "Available equity",
+                "detail": (
+                    f"The current note is illustrated at {rate(note_rate)}. A HELOC illustration "
+                    f"prices a second lien separately, with about {money(heloc_available)} available "
+                    "at 80% combined loan-to-value. This is not a commitment to lend."
+                ),
+            },
+            {
+                "id": "15",
+                "label": "15-Year Fixed",
+                "amount": compact_money(pi_15) + "/mo",
+                "rate": rate(rate_15),
+                "note": "Illustrated payment",
+                "detail": (
+                    f"A new 15-year illustration at {rate(rate_15)} is about {money(pi_15)} "
+                    f"principal and interest each month, versus {money(contractual)} today. "
+                    "A shorter term can raise the payment even when total interest falls."
+                ),
+            },
+            {
+                "id": "arm",
+                "label": "5/1 ARM",
+                "amount": compact_money(pi_arm) + "/mo",
+                "rate": rate(rate_arm),
+                "note": "Adjusts after 5 yrs",
+                "detail": (
+                    f"A 5/1 ARM illustration starts at {rate(rate_arm)} with about {money(pi_arm)} "
+                    "principal and interest. After five years the rate can change. "
+                    "This is an estimate, not a credit decision."
+                ),
+            },
+        ]
+    else:
+        cards = [
+            {
+                "id": "30",
+                "label": "30-Year Fixed",
+                "amount": f"+{compact_money(saved_30)}" if saved_30 > 0 else compact_money(pi_30) + "/mo",
+                "rate": rate(compare),
+                "note": "Saved over 10 yrs" if saved_30 > 0 else "Illustrated payment",
+                "detail": (
+                    f"At {rate(compare)}, a new 30-year illustration is about {money(pi_30)} "
+                    f"principal and interest, versus {money(contractual)} today "
+                    f"({_signed_monthly(save_30)}). Closing costs are not included."
+                ),
+            },
+            {
+                "id": "15",
+                "label": "15-Year Fixed",
+                "amount": f"+{compact_money(saved_15)}" if saved_15 > 0 else compact_money(pi_15) + "/mo",
+                "rate": rate(rate_15),
+                "note": "Saved over 10 yrs" if saved_15 > 0 else "Illustrated payment",
+                "detail": (
+                    f"A 15-year illustration at {rate(rate_15)} is about {money(pi_15)} "
+                    f"principal and interest each month. The payment can rise while total interest falls."
+                ),
+            },
+            {
+                "id": "arm",
+                "label": "5/1 ARM",
+                "amount": f"+{compact_money(saved_arm)}" if saved_arm > 0 else compact_money(pi_arm) + "/mo",
+                "rate": rate(rate_arm),
+                "note": "Saved over 5 yrs" if saved_arm > 0 else "Illustrated payment",
+                "detail": (
+                    f"A 5/1 ARM illustration starts at {rate(rate_arm)} with about {money(pi_arm)} "
+                    "principal and interest. After five years the rate can change."
+                ),
+            },
+        ]
+    return {"title": title, "keep_rate": keep_rate, "cards": cards}
 
 
 def _resolve_value(base: float, assumptions: Assumptions) -> float:

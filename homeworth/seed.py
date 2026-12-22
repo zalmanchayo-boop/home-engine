@@ -101,6 +101,33 @@ HOMEOWNERS: list[dict] = [
 ]
 
 
+# Sample nearby sales for the monthly email. Static demo rows — no provider call.
+NEARBY_SALES: dict[str, list[dict]] = {
+    "11215": [
+        {"price": 1_895_000, "address": "186 Park Place", "city": "Brooklyn, NY 11215", "beds": 4, "baths": 3, "sqft": 2450},
+        {"price": 1_450_000, "address": "55 Park Slope Ave", "city": "Brooklyn, NY 11215", "beds": 3, "baths": 2, "sqft": 1550},
+        {"price": 1_650_000, "address": "412 Bergen Street", "city": "Brooklyn, NY 11217", "beds": 3, "baths": 2.5, "sqft": 1980},
+        {"price": 1_125_000, "address": "318 Eastern Parkway", "city": "Brooklyn, NY 11225", "beds": 4, "baths": 2.5, "sqft": 2100},
+    ],
+    "11216": [
+        {"price": 1_350_000, "address": "903 Bedford Avenue", "city": "Brooklyn, NY 11205", "beds": 4, "baths": 2, "sqft": 2050},
+        {"price": 875_000, "address": "742 Eastern Pkwy", "city": "Brooklyn, NY 11213", "beds": 3, "baths": 2, "sqft": 1680},
+        {"price": 1_125_000, "address": "318 Eastern Parkway", "city": "Brooklyn, NY 11225", "beds": 4, "baths": 2.5, "sqft": 2100},
+        {"price": 795_000, "address": "14 Court Street", "city": "Brooklyn, NY 11241", "beds": 2, "baths": 2, "sqft": 1050},
+    ],
+    "11209": [
+        {"price": 965_000, "address": "428 82nd Street", "city": "Brooklyn, NY 11209", "beds": 3, "baths": 2, "sqft": 1620},
+        {"price": 888_000, "address": "214 Colonial Road", "city": "Brooklyn, NY 11209", "beds": 3, "baths": 1.5, "sqft": 1480},
+        {"price": 1_075_000, "address": "7901 Shore Road", "city": "Brooklyn, NY 11209", "beds": 4, "baths": 2, "sqft": 1880},
+        {"price": 795_000, "address": "14 Court Street", "city": "Brooklyn, NY 11241", "beds": 2, "baths": 2, "sqft": 1050},
+    ],
+}
+
+
+def nearby_sales(zip_code: str) -> list[dict]:
+    return list(NEARBY_SALES.get(str(zip_code), NEARBY_SALES["11215"]))
+
+
 def full_address(homeowner: dict) -> str:
     return f"{homeowner['address']}, {homeowner['city']}, {homeowner['state']} {homeowner['zip']}"
 

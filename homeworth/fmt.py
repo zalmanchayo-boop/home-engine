@@ -10,6 +10,21 @@ def money(value: float | None) -> str:
     return f"{sign}${abs(rounded):,}"
 
 
+def compact_money(value: float | None) -> str:
+    """Short tile figures such as $890k or $1.38m."""
+    if value is None:
+        return "—"
+    amount = float(value)
+    sign = "-" if amount < 0 else ""
+    amount = abs(amount)
+    if amount >= 1_000_000:
+        text = f"{amount / 1_000_000:.2f}".rstrip("0").rstrip(".")
+        return f"{sign}${text}m"
+    if amount >= 10_000:
+        return f"{sign}${round(amount / 1000):,}k"
+    return money(value)
+
+
 def money_cents(value: float | None) -> str:
     if value is None:
         return "—"

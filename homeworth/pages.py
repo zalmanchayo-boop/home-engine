@@ -7,7 +7,7 @@ from datetime import datetime
 
 from .brand import BRAND, advisor_lines
 from .fmt import money
-from .seed import full_address, full_name
+from .seed import full_address, full_name, nearby_sales
 
 
 def esc(value) -> str:
@@ -21,6 +21,23 @@ def _mark(size: int = 32) -> str:
         f'<svg width="{size}" height="{size}" viewBox="0 0 32 32" aria-hidden="true">'
         f'<rect width="32" height="32" rx="8" fill="{navy}"/>'
         f'<path d="M7 15.2 16 8l9 7.2V24a1 1 0 0 1-1 1h-5.1v-5.4h-5.8V25H8a1 1 0 0 1-1-1v-8.8Z" fill="{gold}"/>'
+        "</svg>"
+    )
+
+
+def _icon_phone() -> str:
+    return (
+        '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">'
+        '<path fill="currentColor" d="M7.2 3.5h2.3l1.2 3.1-1.5 1.1a12.4 12.4 0 0 0 6.1 6.1l1.1-1.5 3.1 1.2v2.3c0 .9-.7 1.7-1.6 1.8C9.8 18.4 5.6 14.2 4.4 5.1c.1-.9.9-1.6 1.8-1.6Z"/>'
+        "</svg>"
+    )
+
+
+def _icon_mail() -> str:
+    return (
+        '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">'
+        '<path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 6.5h16v11H4z"/>'
+        '<path fill="none" stroke="currentColor" stroke-width="1.8" d="m4.4 7 7.6 6 7.6-6"/>'
         "</svg>"
     )
 
@@ -193,6 +210,18 @@ def page_hub(homeowners: list[dict], snapshot: dict, events: list[dict], month_l
     return document(f"{BRAND['product_name']} demo hub", body, scripts=("hub.js",))
 
 
+def _sparkline_svg() -> str:
+    gold = BRAND["colors"]["gold"]
+    navy = BRAND["colors"]["navy"]
+    paper = BRAND["colors"]["paper"]
+    return f"""<svg viewBox="0 0 320 120" width="100%" height="120" role="img" aria-label="Stylized home value trend">
+  <rect width="320" height="120" rx="16" fill="{paper}"/>
+  <path d="M18 86 C 70 82, 96 78, 128 70 S 190 42, 230 38 S 286 28, 304 22" fill="none" stroke="{gold}" stroke-width="4" stroke-linecap="round"/>
+  <path d="M18 86 C 70 82, 96 78, 128 70 S 190 42, 230 38 S 286 28, 304 22 L 304 108 L 18 108 Z" fill="{gold}" opacity=".22"/>
+  <circle cx="304" cy="22" r="5" fill="{navy}"/>
+</svg>"""
+
+
 def email_inner(homeowner: dict, report_href: str, month_label: str) -> str:
     """Short monthly email. No home value, so opening it does not burn an AVM."""
     colors = BRAND["colors"]
@@ -200,45 +229,76 @@ def email_inner(homeowner: dict, report_href: str, month_label: str) -> str:
     lender = BRAND["lender"]
     serif = BRAND["fonts"]["display_stack"].replace('"', "'")
     sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
-    pills = ("Net Equity", "Payoff Power", "Rate & PMI Check")
-    pill_html = "".join(
-        f'<span style="display:inline-block;margin:4px 6px 0 0;padding:8px 12px;border-radius:999px;'
-        f'border:1px solid {colors["gold"]};background:{colors["card"]};color:{colors["gold_ink"]};'
-        f'font-family:{sans};font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;">{esc(label)}</span>'
-        for label in pills
-    )
+    sales = nearby_sales(homeowner["zip"])
+    sale_rows = []
+    tones = (colors["paper_deep"], colors["gold_soft"], colors["accent_soft"], colors["band"])
+    for index, sale in enumerate(sales[:4]):
+        sale_rows.append(
+            f"""<tr>
+      <td style="padding:10px 0;border-bottom:1px solid {colors["line"]};">
+        <table role="presentation" width="100%" style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td style="width:72px;vertical-align:top;">
+              <div style="width:64px;height:52px;border-radius:10px;background:{tones[index % 4]};"></div>
+            </td>
+            <td style="vertical-align:top;font-family:{sans};">
+              <div style="font-family:{serif};font-size:22px;line-height:1;color:{colors["navy"]};">${sale["price"]:,}</div>
+              <div style="margin-top:4px;font-size:13px;color:{colors["navy"]};">{esc(sale["address"])}</div>
+              <div style="font-size:12px;color:{colors["muted"]};">{esc(sale["city"])}</div>
+              <div style="font-size:12px;color:{colors["muted"]};">{sale["beds"]}bd · {sale["baths"]}ba · {sale["sqft"]:,} sqft</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>"""
+        )
     return f"""<div class="mail">
-<table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border-collapse:collapse;">
-  <tr><td style="background:{colors["navy"]};padding:22px 28px;">
-    <div style="font-family:{serif};font-weight:400;font-size:34px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;font-variant-numeric:tabular-nums;">{esc(BRAND["product_name"])}</div>
-    <div style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;background:{colors["gold"]};color:{colors["navy"]};font-family:{sans};font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">{esc(month_label)}</div>
+<table role="presentation" width="100%" style="width:100%;background:{colors["paper"]};border-collapse:collapse;">
+  <tr><td style="background:{colors["navy"]};padding:20px 24px;text-align:center;">
+    <div style="font-family:{serif};font-weight:400;font-size:32px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;">{esc(BRAND["product_name"])}</div>
+    <div style="margin-top:6px;font-family:{sans};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:{colors["gold"]};">{esc(month_label)}</div>
   </td></tr>
-  <tr><td style="padding:26px 28px 8px;color:{colors["navy"]};">
-    <p style="margin:0 0 6px;font-family:{sans};font-size:14px;color:{colors["muted"]};">{esc(full_address(homeowner))}</p>
-    <h1 style="font-family:{serif};font-weight:400;font-size:34px;line-height:1.05;letter-spacing:-.03em;margin:0;font-variant-numeric:tabular-nums;">Your {esc(month_label)} equity check-in is ready</h1>
+  <tr><td style="padding:18px 20px 8px;background:{colors["navy_deep"]};">
+    {_sparkline_svg()}
   </td></tr>
-  <tr><td style="padding:16px 28px 8px;">
-    <table role="presentation" style="width:100%;background:{colors["paper_deep"]};border:1px solid {colors["line"]};border-radius:18px;">
-      <tr><td style="padding:18px 18px 16px;font-family:{sans};">
-        <div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold_ink"]};font-weight:700;">Locked estimate</div>
-        <div style="margin-top:8px;">{pill_html}</div>
+  <tr><td style="padding:26px 24px 8px;background:{colors["navy"]};text-align:center;color:{colors["paper"]};">
+    <h1 style="font-family:{serif};font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.03em;margin:0;color:{colors["paper"]};">Your new home value estimate is ready</h1>
+    <p style="margin:12px 0 0;font-family:{sans};font-size:15px;color:{colors["gold_soft"]};">{esc(full_address(homeowner))}</p>
+    <div style="margin-top:18px;">
+      <a class="cta" href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px;">See your value</a>
+    </div>
+  </td></tr>
+  <tr><td style="padding:18px 20px;background:{colors["paper"]};">
+    <table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border:1px solid {colors["line"]};border-radius:18px;">
+      <tr><td style="padding:18px 18px 16px;text-align:center;font-family:{sans};">
+        <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold_ink"]};font-weight:700;">Your equity is showing</div>
+        <div style="margin-top:8px;font-family:{serif};font-size:26px;line-height:1.1;color:{colors["navy"]};">See how you could put it to use</div>
+        <div style="margin-top:12px;">
+          <a href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:14px;padding:10px 18px;border-radius:999px;">Learn more</a>
+        </div>
       </td></tr>
     </table>
   </td></tr>
-  <tr><td style="padding:18px 28px 8px;">
-    <a class="cta" href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:16px;padding:14px 22px;border-radius:999px;">Unlock My Home Report</a>
-  </td></tr>
-  <tr><td style="padding:18px 28px 12px;" data-region="advisor">
-    <div style="font-family:{sans};font-size:14px;color:{colors["ink_soft"]};line-height:1.45;border-top:1px solid {colors["line"]};padding-top:14px;">
-      <strong style="font-family:{serif};font-size:26px;line-height:1.05;letter-spacing:-.02em;color:{colors["navy"]};font-weight:400;">{esc(advisor["name"])}</strong><br>
-      {esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}<br>
-      {esc(lender["legal_name"])} · NMLS #{esc(lender["nmls"])}<br>
-      {esc(lender["equal_housing"])}
-    </div>
+  <tr><td style="padding:4px 20px 16px;background:{colors["paper"]};" data-region="advisor">
+    <table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border:1px solid {colors["line"]};border-radius:18px;">
+      <tr><td style="padding:16px 18px;font-family:{sans};">
+        <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
+        <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
+        <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
+        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["phone_display"])}</div>
+      </td></tr>
+    </table>
     <span data-region-end="advisor"></span>
   </td></tr>
-  <tr><td style="padding:8px 28px 22px;background:{colors["paper"]};" data-region="compliance">
-    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">Estimate. {esc(BRAND["compliance"]["body"])}</p>
+  <tr><td style="padding:8px 20px 18px;background:{colors["paper"]};">
+    <div style="font-family:{serif};font-size:28px;color:{colors["navy"]};margin:0 0 8px;">Recently sold nearby</div>
+    <table role="presentation" width="100%" style="width:100%;border-collapse:collapse;">{''.join(sale_rows)}</table>
+    <div style="margin-top:14px;text-align:center;">
+      <a href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:14px;padding:12px 18px;border-radius:999px;">View all recently sold homes</a>
+    </div>
+  </td></tr>
+  <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
+    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">Estimates &amp; illustrations only. {esc(BRAND["compliance"]["body"])}</p>
     <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
       {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
       {esc(lender["legal_name"])}, NMLS #{esc(lender["nmls"])}<br>
@@ -289,124 +349,212 @@ def _on(active: bool) -> str:
     return " on" if active else ""
 
 
+def _tile(tile_id: str, label: str, bind: str, binds: dict) -> str:
+    return f"""<button type="button" class="tile" data-tile="{esc(tile_id)}">
+  <span class="tile-label">{esc(label)}</span>
+  <b data-k="{esc(bind)}">{_slot(binds, bind)}</b>
+  <span class="tile-more">More details</span>
+</button>"""
+
+
+def _refi_card(index: int, binds: dict) -> str:
+    return f"""<button type="button" class="refi-card" data-refi="{index}">
+  <span class="tile-label" data-k="refi{index}Label">{_slot(binds, f"refi{index}Label")}</span>
+  <b data-k="refi{index}Amount">{_slot(binds, f"refi{index}Amount")}</b>
+  <span class="refi-rate" data-k="refi{index}Rate">{_slot(binds, f"refi{index}Rate")}</span>
+  <span class="tile-more" data-k="refi{index}Note">{_slot(binds, f"refi{index}Note")}</span>
+</button>"""
+
+
 def page_dashboard(report: dict) -> str:
     homeowner = report["homeowner"]
     binds = report["binds"]
     state = report["state"]
     assumptions = report["assumptions"]
-    equity_width = f"{state['equityPct']:.2f}"
-    balance_width = f"{max(0, 100 - state['equityPct']):.2f}"
-    timeline = f"{state['timelinePct']:.2f}"
-    boot = json.dumps({"token": homeowner["token"], "baseValue": state["baseValue"]}).replace("<", "\\u003c")
-    cache_bit = "1" if report["cache_hit"] else "0"
-    draw_max = max(int(state["drawMax"]), 0)
-    draw_val = min(int(assumptions["draw"]), draw_max)
-    tune_min = int(state["valueMin"])
-    tune_max = int(state["valueMax"])
-    tune_val = int(round(state["value"]))
-    tune_step = int(state["valueStep"])
-    cltv = float(assumptions["cltv"])
-    down = float(assumptions["down_pct"])
+    advisor = BRAND["advisor"]
+    lender = BRAND["lender"]
     extra = float(assumptions["extra_monthly"])
-
-    def pill(attrs: str, label: str, pressed: bool) -> str:
-        return (
-            f'<button type="button" class="chip{_on(pressed)}" {attrs} aria-pressed="{"true" if pressed else "false"}">{label}</button>'
-        )
-
-    body = f"""{_header(eyebrow=report["month_label"])}
+    cache_bit = "1" if report["cache_hit"] else "0"
+    boot = json.dumps(
+        {
+            "token": homeowner["token"],
+            "baseValue": state["baseValue"],
+            "history": report["history"],
+            "cashout": report["cashout"],
+            "purchasing": report["purchasing"],
+            "refiCards": report["refi_cards"],
+            "state": {
+                "value": state["value"],
+                "valueMin": state["valueMin"],
+                "valueMax": state["valueMax"],
+                "valueStep": state["valueStep"],
+                "extraMonthly": extra,
+            },
+        }
+    ).replace("<", "\\u003c")
+    slides = report["cashout"]["slides"]
+    first = slides[0]
+    checks = "".join(f'<li><span class="check">✓</span><span>{esc(item)}</span></li>' for item in first["checks"])
+    dots = "".join(
+        f'<button type="button" class="dot{" on" if i == 0 else ""}" data-slide="{i}" aria-label="Idea {i + 1}"></button>'
+        for i in range(len(slides))
+    )
+    body = f"""<div class="digest-shell">
 <label id="hw-haptic-label" class="hw-haptic" aria-hidden="true"><input id="hw-haptic-switch" type="checkbox" switch tabindex="-1" aria-hidden="true"></label>
-<main class="wrap narrow" data-cache-hit="{cache_bit}" data-property="{esc(homeowner["property_key"])}">
-  <p class="eyebrow">{esc(homeowner["neighborhood"])} · <span class="pill">Estimate</span></p>
-  <h1>{esc(homeowner["address"])}</h1>
+<main class="digest" data-cache-hit="{cache_bit}" data-property="{esc(homeowner["property_key"])}">
+  <header class="digest-top">
+    <a class="digest-brand" href="/digest-demo">{_mark(28)} <span>{esc(BRAND["product_name"])}</span></a>
+    <p class="digest-address">{esc(homeowner["address"])}</p>
+    <p class="digest-city">{esc(homeowner["city"])}, {esc(homeowner["state"])} {esc(homeowner["zip"])}</p>
+  </header>
 
-  <section class="module hero-card">
-    <p class="yours" data-k="yours">{_slot(binds, "yours")}</p>
-    <p class="num" data-k="equity">{_slot(binds, "equity")}</p>
-    <p class="eyebrow">Estimated net equity</p>
-    <div class="meter" aria-hidden="true"><span class="eq" id="bar-equity" style="width:{equity_width}%"></span><span class="bal" id="bar-balance" style="width:{balance_width}%"></span></div>
-    <div class="pair">
-      <div><p class="num mid" data-k="value">{_slot(binds, "value")}</p><p class="eyebrow">Estimated home value</p></div>
-      <div><p class="num mid" data-k="balance">{_slot(binds, "balance")}</p><p class="eyebrow">Estimated remaining balance</p></div>
+  <section class="advisor-strip" data-region="advisor">
+    <div class="advisor-avatar" aria-hidden="true">{esc(advisor["name"][:1])}</div>
+    <div class="advisor-copy">
+      <p class="eyebrow">Your advisor</p>
+      <p class="advisor-name">{esc(advisor["name"])}</p>
+      <p class="fine">NMLS #{esc(advisor["nmls"])}</p>
     </div>
-    <p class="ask">Does this value look right?</p>
-    <div class="chips" role="group" aria-label="Value check">
-      {pill('data-vote="too_low"', "Too Low", False)}
-      {pill('data-vote="spot_on"', "Spot On", True)}
-      {pill('data-vote="too_high"', "Too High", False)}
+    <div class="advisor-actions">
+      <a class="icon-btn" href="tel:{esc(advisor["phone_tel"])}" data-cta="call_advisor" aria-label="Call {esc(advisor["name"])}">{_icon_phone()}</a>
+      <button type="button" class="icon-btn" data-cta="message_advisor" aria-label="Message {esc(advisor["name"])}">{_icon_mail()}</button>
     </div>
-    <div class="tune">
-      <button type="button" class="step" id="tune-minus" aria-label="Lower value">−</button>
-      <input id="tune" type="range" min="{tune_min}" max="{tune_max}" step="{tune_step}" value="{tune_val}" aria-label="Tune your value">
-      <button type="button" class="step" id="tune-plus" aria-label="Raise value">+</button>
+    <span data-region-end="advisor"></span>
+  </section>
+
+  <section class="hero-card" id="hero">
+    <p class="hero-kicker">The estimated value of your home is</p>
+    <p class="hero-value" data-k="value">{_slot(binds, "value")}</p>
+    <p class="gain-badge" data-k="gainBadge">{_slot(binds, "gainBadge")}</p>
+    <button type="button" class="btn ghost" id="open-tune">Tune value</button>
+    <div class="chart-wrap">
+      <svg id="value-chart" viewBox="0 0 360 180" role="img" aria-label="Estimated value history"></svg>
+      <div id="chart-tip" class="chart-tip" hidden></div>
+      <p class="chart-hint">Tap + hold on graph</p>
+    </div>
+    <button type="button" class="pulse" id="open-pulse"><span data-k="zipPulse">{_slot(binds, "zipPulse")}</span> · See why</button>
+  </section>
+
+  <section class="worth-card" id="net-worth">
+    <p class="hero-kicker">That means the net worth of the home to you is</p>
+    <p class="hero-value" data-k="equity">{_slot(binds, "equity")}</p>
+    <p class="fine worth-note">If you sold your home today, this is approximately how much you would put in your pocket. It does not include selling fees, e.g. agent commissions, title costs, etc.</p>
+    <button type="button" class="btn ghost" id="open-calc">View Calculation</button>
+  </section>
+
+  <section class="block" id="purchasing">
+    <h2>If you bought another home, how much could you afford?</h2>
+    <div class="tile-grid">
+      {_tile("buy_home", "Purchase a new home", "buyHome", binds)}
+      {_tile("buy_invest", "Buy an investment property", "buyInvest", binds)}
+      {_tile("rent_buy", "Rent home & buy another", "rentBuy", binds)}
+      {_tile("sell_cash", "Sell & pocket the cash", "sellCash", binds)}
     </div>
   </section>
 
-  <section class="module" id="payoff">
-    <h2>Payoff accelerator</h2>
-    <div class="rewards">
-      <p class="reward" data-k="pace">{_slot(binds, "pace")}</p>
-      <p class="reward gold" data-k="interestBadge">{_slot(binds, "interestBadge")}</p>
-    </div>
-    <div class="chips">
-      {pill('data-extra="100"', "+$100/mo", abs(extra - 100) < 1)}
-      {pill('data-extra="250"', "+$250/mo", abs(extra - 250) < 1)}
-      {pill('data-extra="500"', "+$500/mo", abs(extra - 500) < 1)}
-    </div>
-    <input id="extra" type="range" min="0" max="2000" step="25" value="{int(extra)}" aria-label="Extra monthly principal">
-    <div class="timeline" aria-hidden="true"><span id="bar-timeline" style="width:{timeline}%"></span></div>
-    <p class="fine">Payoff <b data-k="payoffWhen">{_slot(binds, "payoffWhen")}</b></p>
-  </section>
-
-  <section class="module" id="heloc">
-    <div class="rowhead"><h2>Tap your equity</h2><span class="goldchip" data-k="keepRate">{_slot(binds, "keepRate")}</span></div>
-    <p class="num" data-k="helocAvail">{_slot(binds, "helocAvail")}</p>
-    <p class="eyebrow">Available at this level</p>
-    <div class="chips" role="group" aria-label="CLTV">
-      {pill('data-cltv="0.8"', "80%", abs(cltv - 0.80) < 1e-6)}
-      {pill('data-cltv="0.85"', "85%", abs(cltv - 0.85) < 1e-6)}
-      {pill('data-cltv="0.9"', "90%", abs(cltv - 0.90) < 1e-6)}
-    </div>
-    <div class="slider">
-      <label for="draw">Draw <output data-k="drawAmount">{_slot(binds, "drawAmount")}</output></label>
-      <input id="draw" type="range" min="0" max="{draw_max}" step="500" value="{draw_val}" aria-label="HELOC draw">
-    </div>
-    <p class="num mid" data-k="drawPayment">{_slot(binds, "drawPayment")}</p>
-    <p class="eyebrow">Est. interest-only / mo</p>
-  </section>
-
-  <section class="module" id="refi">
-    <h2>Rate &amp; PMI</h2>
-    <p class="verdict" data-k="verdict">{_slot(binds, "verdict")}</p>
-    <div class="quad">
-      <div><b data-k="currentRate">{_slot(binds, "currentRate")}</b><span>Your rate</span></div>
-      <div><b data-k="compareRate">{_slot(binds, "compareRate")}</b><span>Market rate</span></div>
-      <div><b data-k="save30">{_slot(binds, "save30")}</b><span>30-yr gap</span></div>
-      <div><b data-k="pmiLtv">{_slot(binds, "pmiLtv")}</b><span>Estimated LTV</span></div>
+  <section class="block" id="refi">
+    <h2 data-k="refiTitle">{_slot(binds, "refiTitle")}</h2>
+    <div class="refi-row">
+      {_refi_card(1, binds)}
+      {_refi_card(2, binds)}
+      {_refi_card(3, binds)}
     </div>
   </section>
 
-  <section class="module" id="tradeup">
-    <h2>Trade-up power</h2>
-    <div class="chips">
-      {pill('data-down="10"', "10% down", abs(down - 10) < 0.1)}
-      {pill('data-down="20"', "20% down", abs(down - 20) < 0.1)}
-      {pill('data-down="30"', "30% down", abs(down - 30) < 0.1)}
+  <section class="cash-card" id="cashout">
+    <div class="cash-nav">
+      <button type="button" class="cash-arrow" id="cash-prev" aria-label="Previous idea">‹</button>
+      <div class="cash-main">
+        <p class="cash-amount" data-k="cashAvail">{_slot(binds, "cashAvail")}</p>
+        <p class="cash-title" id="cash-title">{esc(first["title"])}</p>
+      </div>
+      <button type="button" class="cash-arrow" id="cash-next" aria-label="Next idea">›</button>
     </div>
-    <div class="flow">
-      <div><span class="eyebrow">Estimated equity</span><b data-k="equity">{_slot(binds, "equity")}</b></div>
-      <div class="arrow" aria-hidden="true">→</div>
-      <div><span class="eyebrow">Estimated down</span><b data-k="netProceeds">{_slot(binds, "netProceeds")}</b></div>
-      <div class="arrow" aria-hidden="true">→</div>
-      <div><span class="eyebrow">Buying power</span><b data-k="nextPrice">{_slot(binds, "nextPrice")}</b></div>
-    </div>
+    <p class="fine" data-k="cashLead">{_slot(binds, "cashLead")}</p>
+    <div class="dots" id="cash-dots">{dots}</div>
+    <ul class="cash-checks" id="cash-checks">{checks}</ul>
+    <button type="button" class="btn" data-cta="ask_cashout">Ask Zalman about this</button>
   </section>
 
+  <section class="ask-card">
+    <p>Have questions?</p>
+    <button type="button" class="btn" data-cta="ask_question">What option is best?</button>
+    <p id="cta-status" class="status" hidden></p>
+  </section>
+
+  <footer class="legal digest-legal" data-region="compliance">
+    <p>{esc(advisor["name"])} · NMLS #{esc(advisor["nmls"])}</p>
+    <p>{esc(lender["legal_name"])} · NMLS #{esc(lender["nmls"])}</p>
+    <p class="ehl">{_equal_housing()} {esc(lender["equal_housing"])}</p>
+    <p>Estimates &amp; illustrations only. {esc(BRAND["compliance"]["body"])}</p>
+    <span data-region-end="compliance"></span>
+  </footer>
   <p id="scenario-status" class="fine" role="status"></p>
-  {_advisor(interactive=True)}
-  {_footer()}
   <script type="application/json" id="hw-boot">{boot}</script>
-</main>"""
+</main>
+</div>
+
+<div class="modal" id="tune-modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="tune-title">
+    <button type="button" class="modal-close" data-close="tune-modal" aria-label="Close">×</button>
+    <p class="hero-kicker" id="tune-title">Why tune your value?</p>
+    <p class="fine">Your home value is an estimate. Fine tune it to optimize your home report.</p>
+    <p class="hero-value" id="tune-live" data-k="value">{_slot(binds, "value")}</p>
+    <div class="ruler" id="ruler" tabindex="0" aria-label="Tune value dial">
+      <div class="ruler-track" id="ruler-track"></div>
+      <div class="ruler-needle" aria-hidden="true"></div>
+    </div>
+    <div class="range-row">
+      <div><span class="eyebrow">Low range</span><b data-k="lowRange">{_slot(binds, "lowRange")}</b></div>
+      <div><span class="eyebrow">High range</span><b data-k="highRange">{_slot(binds, "highRange")}</b></div>
+    </div>
+    <label class="expert">
+      <input type="checkbox" id="expert-opinion">
+      <span>Want an expert opinion? Zalman can review if <b id="expert-amount" data-k="value">{_slot(binds, "value")}</b> looks right for your area</span>
+    </label>
+    <button type="button" class="btn wide" id="use-tune" data-k="tuneUse">{_slot(binds, "tuneUse")}</button>
+  </div>
+</div>
+
+<div class="modal" id="calc-modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="calc-title">
+    <button type="button" class="modal-close" data-close="calc-modal" aria-label="Close">×</button>
+    <p class="hero-kicker" id="calc-title">View Calculation</p>
+    <div class="calc-grid">
+      <div><span class="eyebrow">Estimated value</span><b data-k="value">{_slot(binds, "value")}</b></div>
+      <div><span class="eyebrow">Remaining balance</span><b data-k="balance">{_slot(binds, "balance")}</b></div>
+      <div><span class="eyebrow">Net equity</span><b data-k="equity">{_slot(binds, "equity")}</b></div>
+      <div><span class="eyebrow">Original loan</span><b data-k="originalLoan">{_slot(binds, "originalLoan")}</b></div>
+      <div><span class="eyebrow">Principal paid</span><b data-k="principalPaid">{_slot(binds, "principalPaid")}</b></div>
+      <div><span class="eyebrow">Interest paid</span><b data-k="interestPaid">{_slot(binds, "interestPaid")}</b></div>
+    </div>
+    <div class="meter" aria-hidden="true"><span class="eq" id="bar-equity" style="width:{state['equityPct']:.2f}%"></span><span class="bal" id="bar-balance" style="width:{max(0, 100 - state['equityPct']):.2f}%"></span></div>
+    <p class="fine">Payoff progress · <b data-k="principalShare">{_slot(binds, "principalShare")}</b> of the original loan · <span data-k="paymentsMade">{_slot(binds, "paymentsMade")}</span> payments illustrated</p>
+    <label class="slider" for="extra">Extra monthly principal <output data-k="extraLabel">{_slot(binds, "extraLabel")}</output></label>
+    <input id="extra" type="range" min="0" max="2000" step="25" value="{int(extra)}" aria-label="Extra monthly principal">
+    <p class="fine">Illustrated payoff <b data-k="payoffWhen">{_slot(binds, "payoffWhen")}</b> · <span data-k="interestBadge">{_slot(binds, "interestBadge")}</span></p>
+  </div>
+</div>
+
+<div class="modal" id="detail-modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="detail-title">
+    <button type="button" class="modal-close" data-close="detail-modal" aria-label="Close">×</button>
+    <p class="hero-kicker" id="detail-title">Details</p>
+    <p class="hero-value" id="detail-amount"></p>
+    <p class="fine" id="detail-copy"></p>
+    <button type="button" class="btn wide" id="detail-cta">Ask Zalman about this</button>
+    <p id="detail-status" class="status" hidden></p>
+  </div>
+</div>
+
+<div class="modal" id="pulse-modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="pulse-title">
+    <button type="button" class="modal-close" data-close="pulse-modal" aria-label="Close">×</button>
+    <p class="hero-kicker" id="pulse-title">{esc(homeowner["zip"])} market pulse</p>
+    <p class="fine">This ZIP note is a sample illustration for the demo, not a live market feed. It is here so the monthly report stays simple: one line on the home screen, details only if you tap.</p>
+    <button type="button" class="btn wide" data-close="pulse-modal">Got it</button>
+  </div>
+</div>"""
     title = f"{BRAND['product_name']} · {homeowner['address']}"
     return document(title, body, scripts=("dashboard.js",))
 

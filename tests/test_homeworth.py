@@ -249,7 +249,9 @@ class PageTests(unittest.TestCase):
         token = by_scenario("high_equity_low_rate")["token"]
         page = self.client.get(f"/digest-demo/email/{token}")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("Unlock My Home Report", page.text)
+        self.assertIn("See your value", page.text)
+        self.assertIn("Your new home value estimate is ready", page.text)
+        self.assertIn("Recently sold nearby", page.text)
         self.assertIn(f"/d/{token}?src=email", page.text)
         self.assertIn("HomeWorth", page.text)
         self.assertNotIn("$2,150,000", page.text)
@@ -278,22 +280,26 @@ class PageTests(unittest.TestCase):
         first = self.client.get(f"/d/{token}?src=email")
         self.assertEqual(first.status_code, 200)
         self.assertIn('data-cache-hit="0"', first.text)
-        self.assertIn("Estimated home value", first.text)
-        self.assertIn("Estimated remaining balance", first.text)
-        self.assertIn("Estimated net equity", first.text)
+        self.assertIn("The estimated value of your home is", first.text)
+        self.assertIn("That means the net worth of the home to you is", first.text)
+        self.assertIn("Tune value", first.text)
+        self.assertIn("View Calculation", first.text)
+        self.assertIn("Tap + hold on graph", first.text)
+        self.assertIn("Purchase a new home", first.text)
+        self.assertIn("Buy an investment property", first.text)
         self.assertIn("$1,095,000", first.text)
         self.assertEqual(server.provider.value_calls, self.calls + 1)
         outside = _outside_identity(first.text)
-        self.assertNotIn("Zalman", outside)
         self.assertNotIn("Meadowbrook", outside)
-        self.assertIn("Explore HELOC", first.text)
-        self.assertIn("Drop PMI", first.text)
-        self.assertIn("Check Refi", first.text)
-        self.assertIn("Ask Zalman", first.text)
+        self.assertNotIn("1775411", outside)
+        self.assertNotIn("177308", outside)
+        self.assertIn("Zalman Chayo", first.text)
+        self.assertIn("NMLS #1775411", first.text)
+        self.assertIn("Ask Zalman about this", first.text)
+        self.assertIn("What option is best?", first.text)
         self.assertIn('type="checkbox" switch', first.text)
-        self.assertIn("Does this value look right?", first.text)
-        self.assertIn("Too Low", first.text)
-        self.assertIn("+$250/mo", first.text)
+        self.assertIn("Want an expert opinion?", first.text)
+        self.assertIn("Use $", first.text)
         for phrase in BANNED:
             self.assertNotIn(phrase, first.text.lower())
 
@@ -378,6 +384,53 @@ class PageTests(unittest.TestCase):
         self.assertIn("navigator.vibrate(8)", script.text)
         self.assertIn("prefers-reduced-motion", script.text)
         self.assertIn("hapticDetent", script.text)
+
+        custom = self.client.post(
+            f"/api/hw/{token}/value-feedback",
+            json={"vote": "custom", "tunedValue": 2_200_000},
+        )
+        self.assertEqual(custom.status_code, 200)
+        self.assertEqual(custom.json()["figures"]["value"], 2_200_000)
+        self.assertEqual(server.provider.value_calls, self.calls + 1)
+        self.assertTrue(custom.json()["history"])
+        self.assertEqual(custom.json()["history"][-1]["value"], 2_200_000)
+
+    def test_dashboard_interactions_log_without_another_pull(self):
+        token = by_scenario("high_equity_low_rate")["token"]
+        opened = self.client.get(f"/d/{token}")
+        self.assertEqual(opened.status_code, 200)
+        self.assertIn("If you bought another home, how much could you afford?", opened.text)
+        self.assertIn("Keep 3.25% + HELOC", opened.text)
+        self.assertIn("Create an emergency reserve", opened.text)
+        self.assertEqual(server.provider.value_calls, self.calls + 1)
+
+        for event_type, detail in (
+            ("tune_open", "Tune value"),
+            ("expert_opinion", "Want an expert opinion"),
+            ("tile_tap", "Purchase a new home"),
+            ("carousel_swipe", "Home renovation"),
+            ("calc_open", "View Calculation"),
+        ):
+            logged = self.client.post(
+                f"/api/hw/{token}/event",
+                json={"eventType": event_type, "detail": detail},
+            )
+            self.assertEqual(logged.status_code, 200)
+            self.assertTrue(logged.json()["ok"])
+
+        bad = self.client.post(f"/api/hw/{token}/event", json={"eventType": "not_a_real_event"})
+        self.assertEqual(bad.status_code, 400)
+        cta = self.client.post(f"/api/hw/{token}/cta", json={"intent": "call_advisor"})
+        self.assertEqual(cta.status_code, 200)
+        self.assertEqual(server.provider.value_calls, self.calls + 1)
+
+        events = self.client.get("/api/hw/demo-status").json()["events"]
+        kinds = {event["eventType"] for event in events}
+        self.assertIn("tune_open", kinds)
+        self.assertIn("expert_opinion", kinds)
+        self.assertIn("tile_tap", kinds)
+        self.assertIn("carousel_swipe", kinds)
+        self.assertIn("cta_click", kinds)
 
 
 if __name__ == "__main__":
