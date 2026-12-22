@@ -1,0 +1,52 @@
+"""HomeWorth environment helpers. Missing keys keep the demo path working."""
+from __future__ import annotations
+
+import os
+
+
+def env(name: str, default: str = "") -> str:
+    return (os.environ.get(name) or default).strip()
+
+
+def rentcast_api_key() -> str:
+    return env("RENTCAST_API_KEY")
+
+
+def rentcast_configured() -> bool:
+    return bool(rentcast_api_key())
+
+
+def google_maps_api_key() -> str:
+    return env("GOOGLE_MAPS_API_KEY")
+
+
+def resend_api_key() -> str:
+    return env("RESEND_API_KEY")
+
+
+def from_email() -> str:
+    return env("HOMEWORTH_FROM_EMAIL", "HomeWorth <digest@home-engine.onrender.com>")
+
+
+def reply_to() -> str:
+    return env("HOMEWORTH_REPLY_TO", "zchayo@mfmbankers.com")
+
+
+def base_url() -> str:
+    return env("HOMEWORTH_BASE_URL", "https://home-engine.onrender.com").rstrip("/")
+
+
+def admin_token() -> str:
+    return env("HOMEWORTH_ADMIN_TOKEN")
+
+
+def dev_admin() -> bool:
+    return env("HOMEWORTH_DEV_ADMIN").lower() in {"1", "true", "yes"}
+
+
+def rentcast_monthly_budget() -> int:
+    raw = env("HOMEWORTH_RENTCAST_MONTHLY_BUDGET", "50")
+    try:
+        return max(int(raw), 0)
+    except ValueError:
+        return 50

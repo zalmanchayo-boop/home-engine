@@ -31,6 +31,23 @@ EVENT_LABELS = {
     "market_pulse": "ZIP market pulse opened",
 }
 
+HIGH_INTENT_MAP = {
+    "value_feedback": "tune_value",
+    "tune_open": "tune_value",
+    "expert_opinion": "expert_opinion_requested",
+}
+
+CTA_INTENT_MAP = {
+    "ask_question": "ask_advisor",
+    "call_advisor": "ask_advisor",
+    "message_advisor": "ask_advisor",
+    "expert_review": "expert_opinion_requested",
+    "check_refi": "refi_tap",
+    "ask_refi": "refi_tap",
+    "explore_heloc": "cashout_tap",
+    "ask_cashout": "cashout_tap",
+}
+
 
 @dataclass
 class MonthlyValuation:
@@ -82,14 +99,97 @@ def init_db(path: str | Path) -> None:
                 intent TEXT,
                 payload TEXT
             );
+            CREATE TABLE IF NOT EXISTS hw_comps (
+                property_key TEXT NOT NULL,
+                year_month TEXT NOT NULL,
+                idx INTEGER NOT NULL,
+                address TEXT,
+                city TEXT,
+                neighborhood TEXT,
+                sold_price REAL,
+                sold_date TEXT,
+                beds REAL,
+                baths REAL,
+                sqft REAL,
+                distance_miles REAL,
+                photo_url TEXT,
+                listing_url TEXT,
+                source TEXT,
+                lat REAL,
+                lon REAL,
+                PRIMARY KEY (property_key, year_month, idx)
+            );
+            CREATE TABLE IF NOT EXISTS api_usage_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts REAL NOT NULL,
+                year_month TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                endpoint TEXT,
+                property_key TEXT,
+                address TEXT,
+                status TEXT,
+                http_status INTEGER,
+                detail TEXT
+            );
+            CREATE TABLE IF NOT EXISTS hw_homeowners (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token TEXT NOT NULL UNIQUE,
+                property_key TEXT NOT NULL UNIQUE,
+                first_name TEXT NOT NULL,
+                last_name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                address TEXT NOT NULL,
+                city TEXT NOT NULL,
+                state TEXT NOT NULL,
+                zip TEXT NOT NULL,
+                neighborhood TEXT,
+                beds REAL,
+                baths REAL,
+                sqft INTEGER,
+                purchase_price REAL,
+                purchase_date TEXT,
+                loan_amount REAL,
+                mortgage_balance REAL,
+                rate REAL,
+                term_years INTEGER,
+                first_payment TEXT,
+                credit TEXT,
+                scenario TEXT,
+                scenario_title TEXT,
+                dashboard_lead TEXT,
+                lat REAL,
+                lon REAL,
+                bigin_contact_id TEXT,
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS digest_sends (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                homeowner_id INTEGER,
+                token TEXT NOT NULL,
+                email TEXT,
+                year_month TEXT NOT NULL,
+                status TEXT NOT NULL,
+                dry_run INTEGER NOT NULL DEFAULT 0,
+                provider_id TEXT,
+                detail TEXT,
+                ts REAL NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS idx_hw_engagement_ts ON hw_engagement(ts DESC);
             CREATE INDEX IF NOT EXISTS idx_hw_engagement_token ON hw_engagement(token);
             CREATE INDEX IF NOT EXISTS idx_hw_pulls_property ON hw_pulls(property_key);
+            CREATE INDEX IF NOT EXISTS idx_api_usage_month ON api_usage_log(year_month, provider);
+            CREATE INDEX IF NOT EXISTS idx_hw_homeowners_email ON hw_homeowners(email);
+            CREATE INDEX IF NOT EXISTS idx_digest_sends_month ON digest_sends(year_month, token);
             """
         )
+        _ensure_column(con, "hw_engagement", "synced", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(con, "hw_engagement", "synced_at", "REAL")
         con.commit()
     finally:
         con.close()
+    _seed_homeowners()
 
 
 def db_path() -> Path:
@@ -112,6 +212,12 @@ def _connect() -> sqlite3.Connection:
     return con
 
 
+def _ensure_column(con: sqlite3.Connection, table: str, column: str, decl: str) -> None:
+    cols = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+    if column not in cols:
+        con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+
 def _row_to_valuation(row: sqlite3.Row, cache_hit: bool) -> MonthlyValuation:
     return MonthlyValuation(
         property_key=row["property_key"],
@@ -125,6 +231,140 @@ def _row_to_valuation(row: sqlite3.Row, cache_hit: bool) -> MonthlyValuation:
         pulled_at=float(row["pulled_at"]),
         cache_hit=cache_hit,
     )
+
+
+def save_comps(property_key: str, year_month: str, comps: list[dict]) -> None:
+    con = _connect()
+    try:
+        con.execute(
+            "DELETE FROM hw_comps WHERE property_key = ? AND year_month = ?",
+            (property_key, year_month),
+        )
+        for idx, comp in enumerate(comps):
+            con.execute(
+                """
+                INSERT INTO hw_comps (
+                    property_key, year_month, idx, address, city, neighborhood,
+                    sold_price, sold_date, beds, baths, sqft, distance_miles,
+                    photo_url, listing_url, source, lat, lon
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    property_key,
+                    year_month,
+                    idx,
+                    comp.get("address"),
+                    comp.get("city"),
+                    comp.get("neighborhood"),
+                    comp.get("sold_price"),
+                    comp.get("sold_date"),
+                    comp.get("beds"),
+                    comp.get("baths"),
+                    comp.get("sqft"),
+                    comp.get("distance_miles"),
+                    comp.get("photo_url") or comp.get("photo_src"),
+                    comp.get("listing_url"),
+                    comp.get("source"),
+                    comp.get("lat"),
+                    comp.get("lon"),
+                ),
+            )
+        con.commit()
+    finally:
+        con.close()
+
+
+def get_cached_comps(property_key: str, *, when: date | datetime | None = None) -> list[dict[str, Any]]:
+    ym = month_key(when)
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT * FROM hw_comps
+            WHERE property_key = ? AND year_month = ?
+            ORDER BY idx ASC
+            """,
+            (property_key, ym),
+        ).fetchall()
+    finally:
+        con.close()
+    comps = []
+    for row in rows:
+        photo = row["photo_url"] or ""
+        comps.append(
+            {
+                "address": row["address"] or "",
+                "city": row["city"] or "",
+                "neighborhood": row["neighborhood"] or "",
+                "sold_price": float(row["sold_price"] or 0),
+                "sold_date": row["sold_date"] or "",
+                "beds": row["beds"],
+                "baths": row["baths"],
+                "sqft": row["sqft"],
+                "distance_miles": row["distance_miles"],
+                "photo_url": photo,
+                "photo_src": photo,
+                "listing_url": row["listing_url"] or "",
+                "source": row["source"] or "RentCast",
+                "lat": row["lat"],
+                "lon": row["lon"],
+            }
+        )
+    return comps
+
+
+def log_api_usage(
+    *,
+    provider: str,
+    endpoint: str,
+    property_key: str | None = None,
+    address: str | None = None,
+    status: str = "ok",
+    http_status: int | None = None,
+    detail: str | None = None,
+    when: date | datetime | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO api_usage_log (
+                ts, year_month, provider, endpoint, property_key, address, status, http_status, detail
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                time.time(),
+                month_key(when),
+                provider,
+                endpoint,
+                property_key,
+                address,
+                status,
+                http_status,
+                detail,
+            ),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
+def api_usage_summary(*, provider: str = "rentcast", when: date | datetime | None = None) -> dict[str, Any]:
+    ym = month_key(when)
+    con = _connect()
+    try:
+        total = con.execute(
+            "SELECT COUNT(*) FROM api_usage_log WHERE provider = ? AND year_month = ?",
+            (provider, ym),
+        ).fetchone()[0]
+        ok = con.execute(
+            "SELECT COUNT(*) FROM api_usage_log WHERE provider = ? AND year_month = ? AND status = 'ok'",
+            (provider, ym),
+        ).fetchone()[0]
+    finally:
+        con.close()
+    return {"month": ym, "provider": provider, "calls": int(total), "ok": int(ok)}
 
 
 def get_monthly_valuation(
@@ -148,8 +388,11 @@ def get_monthly_valuation(
             return _row_to_valuation(row, True)
 
         estimate = provider.estimate_value(property_key=property_key, address=address)
+        usage = getattr(provider, "last_usage", None)
         if estimate is None:
             con.execute("ROLLBACK")
+            if usage:
+                log_api_usage(**usage)
             return None
 
         pulled_at = time.time()
@@ -177,6 +420,11 @@ def get_monthly_valuation(
             (property_key, ym, estimate.source, pulled_at),
         )
         con.execute("COMMIT")
+        if usage:
+            log_api_usage(**usage)
+        comps = getattr(estimate, "comps", None)
+        if comps:
+            save_comps(property_key, ym, list(comps))
         row = con.execute(
             "SELECT * FROM hw_valuations WHERE property_key = ? AND year_month = ?",
             (property_key, ym),
@@ -243,8 +491,8 @@ def log_engagement(
     try:
         cur = con.execute(
             """
-            INSERT INTO hw_engagement (ts, token, property_key, event_type, intent, payload)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO hw_engagement (ts, token, property_key, event_type, intent, payload, synced)
+            VALUES (?, ?, ?, ?, ?, ?, 0)
             """,
             (
                 time.time(),
@@ -261,12 +509,21 @@ def log_engagement(
         con.close()
 
 
+def _decode_payload(raw: str | None) -> Any:
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+
 def list_engagement(limit: int = 30) -> list[dict[str, Any]]:
     con = _connect()
     try:
         rows = con.execute(
             """
-            SELECT id, ts, token, property_key, event_type, intent, payload
+            SELECT id, ts, token, property_key, event_type, intent, payload, synced
             FROM hw_engagement
             ORDER BY id DESC
             LIMIT ?
@@ -277,12 +534,6 @@ def list_engagement(limit: int = 30) -> list[dict[str, Any]]:
         con.close()
     events = []
     for row in rows:
-        payload = None
-        if row["payload"]:
-            try:
-                payload = json.loads(row["payload"])
-            except json.JSONDecodeError:
-                payload = row["payload"]
         events.append(
             {
                 "id": row["id"],
@@ -292,10 +543,427 @@ def list_engagement(limit: int = 30) -> list[dict[str, Any]]:
                 "event_type": row["event_type"],
                 "label": EVENT_LABELS.get(row["event_type"], row["event_type"]),
                 "intent": row["intent"],
-                "payload": payload,
+                "payload": _decode_payload(row["payload"]),
+                "synced": bool(row["synced"]) if "synced" in row.keys() else False,
             }
         )
     return events
+
+
+def canonical_intent(event_type: str, intent: str | None) -> str | None:
+    if event_type in HIGH_INTENT_MAP:
+        return HIGH_INTENT_MAP[event_type]
+    if event_type == "cta_click" and intent:
+        return CTA_INTENT_MAP.get(intent)
+    if event_type == "refi_tap":
+        return "refi_tap"
+    if event_type == "carousel_swipe":
+        return "cashout_tap"
+    return None
+
+
+def list_export_events(
+    *,
+    since: float | None = None,
+    unsynced_only: bool = False,
+    high_intent_only: bool = True,
+    limit: int = 200,
+) -> list[dict[str, Any]]:
+    clauses = []
+    params: list[Any] = []
+    if since is not None:
+        clauses.append("ts >= ?")
+        params.append(float(since))
+    if unsynced_only:
+        clauses.append("COALESCE(synced, 0) = 0")
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    con = _connect()
+    try:
+        rows = con.execute(
+            f"""
+            SELECT id, ts, token, property_key, event_type, intent, payload, synced
+            FROM hw_engagement
+            {where}
+            ORDER BY id ASC
+            LIMIT ?
+            """,
+            (*params, max(1, min(int(limit), 1000))),
+        ).fetchall()
+    finally:
+        con.close()
+    events = []
+    for row in rows:
+        mapped = canonical_intent(row["event_type"], row["intent"])
+        if high_intent_only and not mapped:
+            continue
+        events.append(
+            {
+                "id": row["id"],
+                "ts": row["ts"],
+                "token": row["token"],
+                "property_key": row["property_key"],
+                "event_type": row["event_type"],
+                "intent": mapped or row["intent"],
+                "raw_intent": row["intent"],
+                "payload": _decode_payload(row["payload"]),
+                "synced": bool(row["synced"]),
+            }
+        )
+    return events
+
+
+def mark_events_synced(ids: list[int]) -> int:
+    if not ids:
+        return 0
+    con = _connect()
+    try:
+        now = time.time()
+        placeholders = ",".join("?" for _ in ids)
+        cur = con.execute(
+            f"UPDATE hw_engagement SET synced = 1, synced_at = ? WHERE id IN ({placeholders})",
+            (now, *ids),
+        )
+        con.commit()
+        return int(cur.rowcount)
+    finally:
+        con.close()
+
+
+def engagement_for_token(token: str) -> list[dict[str, Any]]:
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT id, ts, token, property_key, event_type, intent, payload
+            FROM hw_engagement
+            WHERE token = ?
+            ORDER BY id DESC
+            """,
+            (token,),
+        ).fetchall()
+    finally:
+        con.close()
+    return [
+        {
+            "id": row["id"],
+            "ts": row["ts"],
+            "event_type": row["event_type"],
+            "intent": row["intent"],
+            "payload": _decode_payload(row["payload"]),
+        }
+        for row in rows
+    ]
+
+
+def engagement_score(token: str) -> dict[str, Any]:
+    events = engagement_for_token(token)
+    flags = {
+        "opened": False,
+        "tuned_value": False,
+        "expert_opinion": False,
+        "refi_tap": False,
+        "cashout_tap": False,
+        "ask_zalman": False,
+    }
+    for event in events:
+        kind = event["event_type"]
+        intent = event.get("intent")
+        mapped = canonical_intent(kind, intent)
+        if kind in {"dashboard_open", "email_preview_click"}:
+            flags["opened"] = True
+        if mapped == "tune_value":
+            flags["tuned_value"] = True
+        if mapped == "expert_opinion_requested":
+            flags["expert_opinion"] = True
+        if mapped == "refi_tap" or kind == "refi_tap":
+            flags["refi_tap"] = True
+        if mapped == "cashout_tap":
+            flags["cashout_tap"] = True
+        if mapped == "ask_advisor":
+            flags["ask_zalman"] = True
+    score = (
+        (1 if flags["opened"] else 0)
+        + (2 if flags["tuned_value"] else 0)
+        + (3 if flags["expert_opinion"] else 0)
+        + (2 if flags["refi_tap"] else 0)
+        + (2 if flags["cashout_tap"] else 0)
+        + (3 if flags["ask_zalman"] else 0)
+    )
+    return {"score": score, "events": flags, "count": len(events)}
+
+
+def _homeowner_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "token": row["token"],
+        "property_key": row["property_key"],
+        "first_name": row["first_name"],
+        "last_name": row["last_name"],
+        "email": row["email"],
+        "address": row["address"],
+        "city": row["city"],
+        "state": row["state"],
+        "zip": row["zip"],
+        "neighborhood": row["neighborhood"] or row["city"],
+        "beds": row["beds"] if row["beds"] is not None else 3,
+        "baths": row["baths"] if row["baths"] is not None else 2,
+        "sqft": row["sqft"] if row["sqft"] is not None else 1500,
+        "purchase_price": float(row["purchase_price"] or 0),
+        "purchase_date": row["purchase_date"],
+        "loan_amount": float(row["loan_amount"] or 0),
+        "mortgage_balance": float(row["mortgage_balance"] or 0) if row["mortgage_balance"] is not None else None,
+        "rate": float(row["rate"] or 6.5),
+        "term_years": int(row["term_years"] or 30),
+        "first_payment": row["first_payment"],
+        "credit": row["credit"],
+        "scenario": row["scenario"] or "imported",
+        "scenario_title": row["scenario_title"] or "Homeowner report",
+        "scenario_blurb": "",
+        "dashboard_lead": row["dashboard_lead"] or "Your monthly home equity report.",
+        "lat": row["lat"],
+        "lon": row["lon"],
+        "bigin_contact_id": row["bigin_contact_id"],
+        "active": bool(row["active"]),
+    }
+
+
+def get_homeowner_record(token: str) -> dict[str, Any] | None:
+    if _db_path is None:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM hw_homeowners WHERE token = ? AND active = 1",
+            (token,),
+        ).fetchone()
+    finally:
+        con.close()
+    return _homeowner_from_row(row) if row else None
+
+
+def get_homeowner_by_id(homeowner_id: int) -> dict[str, Any] | None:
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM hw_homeowners WHERE id = ? AND active = 1",
+            (int(homeowner_id),),
+        ).fetchone()
+    finally:
+        con.close()
+    return _homeowner_from_row(row) if row else None
+
+
+def get_homeowner_by_email(email: str) -> dict[str, Any] | None:
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM hw_homeowners WHERE lower(email) = lower(?) AND active = 1",
+            (email.strip(),),
+        ).fetchone()
+    finally:
+        con.close()
+    return _homeowner_from_row(row) if row else None
+
+
+def get_homeowner_by_bigin(bigin_contact_id: str) -> dict[str, Any] | None:
+    if not bigin_contact_id:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM hw_homeowners WHERE bigin_contact_id = ? AND active = 1",
+            (bigin_contact_id,),
+        ).fetchone()
+    finally:
+        con.close()
+    return _homeowner_from_row(row) if row else None
+
+
+def get_homeowner_by_property_key(property_key: str) -> dict[str, Any] | None:
+    if _db_path is None:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT * FROM hw_homeowners WHERE property_key = ? AND active = 1",
+            (property_key,),
+        ).fetchone()
+    finally:
+        con.close()
+    return _homeowner_from_row(row) if row else None
+
+
+def list_homeowners(*, active_only: bool = True) -> list[dict[str, Any]]:
+    con = _connect()
+    try:
+        sql = "SELECT * FROM hw_homeowners"
+        if active_only:
+            sql += " WHERE active = 1"
+        sql += " ORDER BY last_name, first_name, id"
+        rows = con.execute(sql).fetchall()
+    finally:
+        con.close()
+    return [_homeowner_from_row(row) for row in rows]
+
+
+def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
+    now = time.time()
+    existing = None
+    if record.get("id"):
+        existing = get_homeowner_by_id(int(record["id"]))
+    if existing is None and record.get("token"):
+        existing = get_homeowner_record(record["token"])
+    con = _connect()
+    try:
+        fields = (
+            record["token"],
+            record["property_key"],
+            record["first_name"],
+            record["last_name"],
+            record["email"],
+            record["address"],
+            record["city"],
+            record["state"],
+            record["zip"],
+            record.get("neighborhood"),
+            record.get("beds"),
+            record.get("baths"),
+            record.get("sqft"),
+            record.get("purchase_price"),
+            record.get("purchase_date"),
+            record.get("loan_amount"),
+            record.get("mortgage_balance"),
+            record.get("rate"),
+            record.get("term_years") or 30,
+            record.get("first_payment"),
+            record.get("credit"),
+            record.get("scenario") or "imported",
+            record.get("scenario_title") or "Homeowner report",
+            record.get("dashboard_lead") or "Your monthly home equity report.",
+            record.get("lat"),
+            record.get("lon"),
+            record.get("bigin_contact_id"),
+            1,
+            now,
+        )
+        if existing:
+            con.execute(
+                """
+                UPDATE hw_homeowners SET
+                    token=?, property_key=?, first_name=?, last_name=?, email=?,
+                    address=?, city=?, state=?, zip=?, neighborhood=?, beds=?, baths=?,
+                    sqft=?, purchase_price=?, purchase_date=?, loan_amount=?,
+                    mortgage_balance=?, rate=?, term_years=?, first_payment=?, credit=?,
+                    scenario=?, scenario_title=?, dashboard_lead=?, lat=?, lon=?,
+                    bigin_contact_id=?, active=?, updated_at=?
+                WHERE id=?
+                """,
+                (*fields, existing["id"]),
+            )
+            homeowner_id = existing["id"]
+        else:
+            cur = con.execute(
+                """
+                INSERT INTO hw_homeowners (
+                    token, property_key, first_name, last_name, email, address, city, state, zip,
+                    neighborhood, beds, baths, sqft, purchase_price, purchase_date, loan_amount,
+                    mortgage_balance, rate, term_years, first_payment, credit, scenario,
+                    scenario_title, dashboard_lead, lat, lon, bigin_contact_id, active,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (*fields, now),
+            )
+            homeowner_id = int(cur.lastrowid)
+        con.commit()
+    finally:
+        con.close()
+    saved = get_homeowner_by_id(homeowner_id)
+    if saved is None:
+        raise RuntimeError("homeowner save failed")
+    return saved
+
+
+def last_digest_send(token: str, year_month: str | None = None) -> dict[str, Any] | None:
+    con = _connect()
+    try:
+        if year_month:
+            row = con.execute(
+                """
+                SELECT * FROM digest_sends
+                WHERE token = ? AND year_month = ? AND dry_run = 0 AND status = 'sent'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (token, year_month),
+            ).fetchone()
+        else:
+            row = con.execute(
+                """
+                SELECT * FROM digest_sends
+                WHERE token = ? AND dry_run = 0 AND status = 'sent'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (token,),
+            ).fetchone()
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "token": row["token"],
+        "year_month": row["year_month"],
+        "status": row["status"],
+        "ts": row["ts"],
+        "provider_id": row["provider_id"],
+    }
+
+
+def record_digest_send(
+    *,
+    homeowner_id: int | None,
+    token: str,
+    email: str,
+    year_month: str,
+    status: str,
+    dry_run: bool,
+    provider_id: str | None = None,
+    detail: str | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO digest_sends (
+                homeowner_id, token, email, year_month, status, dry_run, provider_id, detail, ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                homeowner_id,
+                token,
+                email,
+                year_month,
+                status,
+                1 if dry_run else 0,
+                provider_id,
+                detail,
+                time.time(),
+            ),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
+def _seed_homeowners() -> None:
+    from .seed import HOMEOWNERS
+
+    for homeowner in HOMEOWNERS:
+        existing = get_homeowner_record(homeowner["token"])
+        if existing:
+            continue
+        save_homeowner(dict(homeowner))
 
 
 def reset_tables() -> None:
@@ -305,6 +973,11 @@ def reset_tables() -> None:
         con.execute("DELETE FROM hw_valuations")
         con.execute("DELETE FROM hw_pulls")
         con.execute("DELETE FROM hw_engagement")
+        con.execute("DELETE FROM hw_comps")
+        con.execute("DELETE FROM api_usage_log")
+        con.execute("DELETE FROM digest_sends")
+        con.execute("DELETE FROM hw_homeowners WHERE scenario = 'imported' OR scenario IS NULL")
         con.commit()
     finally:
         con.close()
+    _seed_homeowners()

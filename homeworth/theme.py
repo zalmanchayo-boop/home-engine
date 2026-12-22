@@ -359,6 +359,31 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 .calc-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 12px 0; }}
 .calc-grid b {{ display: block; font-family: var(--display); font-size: 24px; color: var(--navy); }}
 
+.admin-form {{
+  display: grid; gap: 10px; margin: 12px 0 8px;
+}}
+.admin-form label {{ display: grid; gap: 4px; font-weight: 600; color: var(--navy); font-size: 14px; }}
+.admin-form input[type=text], .admin-form input[type=email], .admin-form input[type=password],
+.admin-form input[type=file], .admin-form input:not([type]) {{
+  min-height: 44px; border: 1px solid var(--line-strong); border-radius: 12px;
+  padding: 10px 12px; background: var(--card); width: 100%; max-width: 100%;
+}}
+.admin-form input[type=file] {{ overflow: hidden; }}
+.check-row {{
+  display: flex !important; align-items: center; gap: 8px;
+  font-weight: 600; color: var(--navy); font-size: 14px;
+}}
+.check-row input {{ width: 18px; height: 18px; min-height: 18px; }}
+.admin-card form {{ display: grid; gap: 8px; }}
+.admin-cards {{ grid-template-columns: 1fr; }}
+.admin-card .who {{ font-size: 28px; }}
+.admin-usage .quad {{ margin-top: 12px; }}
+@media (min-width: 860px) {{
+  .admin-cards {{ grid-template-columns: 1fr 1fr; }}
+  .admin-form {{ grid-template-columns: 1fr 1fr; }}
+  .admin-form button, .admin-form .fine, .admin-form .check-row {{ grid-column: 1 / -1; }}
+}}
+
 @media (max-width: 860px) {{
   .cards, .quad, .flow {{ grid-template-columns: 1fr; }}
   .flow .arrow {{ display: none; }}

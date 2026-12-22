@@ -14,7 +14,15 @@ from .fmt import money, rate
 from .pages import page_dashboard, page_email, page_hub, page_not_found
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
-from .store import cache_snapshot, get_monthly_valuation, list_engagement, log_engagement, month_key
+from .services.valuation import comps_for_homeowner, valuation_provider
+from .store import (
+    cache_snapshot,
+    get_monthly_valuation,
+    list_engagement,
+    list_homeowners,
+    log_engagement,
+    month_key,
+)
 from .theme import render_css
 
 router = APIRouter()
@@ -59,13 +67,11 @@ UI_EVENTS = {
     "refi_tap",
     "market_pulse",
 }
-STATIC_JS = {"dashboard.js", "hub.js"}
+STATIC_JS = {"dashboard.js", "hub.js", "admin.js"}
 
 
 def _provider():
-    import server
-
-    return server.provider
+    return valuation_provider()
 
 
 def _known(token: str):
@@ -97,11 +103,15 @@ def _load(token: str, assumptions=None):
         settings=v1.get_settings(),
         assumptions=assumptions,
     )
+    report["comps"] = comps_for_homeowner(homeowner, allow_sample=True)
     return homeowner, report
 
 
 def _names() -> dict[str, str]:
-    return {homeowner["token"]: full_name(homeowner) for homeowner in HOMEOWNERS}
+    names = {homeowner["token"]: full_name(homeowner) for homeowner in HOMEOWNERS}
+    for homeowner in list_homeowners():
+        names[homeowner["token"]] = full_name(homeowner)
+    return names
 
 
 def _event_view(limit: int = 30) -> list[dict]:
@@ -178,7 +188,8 @@ def email_preview(token: str, request: Request):
         return HTMLResponse(page_not_found(), status_code=404)
     base = str(request.base_url).rstrip("/")
     href = base + f"/d/{token}?src=email"
-    return HTMLResponse(page_email(homeowner, href, _month_label(), asset_base=base))
+    sales = comps_for_homeowner(homeowner, allow_sample=True)
+    return HTMLResponse(page_email(homeowner, href, _month_label(), asset_base=base, sales=sales))
 
 
 @router.get("/d/{token}", response_class=HTMLResponse)

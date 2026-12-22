@@ -313,8 +313,31 @@ def full_name(homeowner: dict) -> str:
 
 
 def get_homeowner(token: str) -> dict | None:
+    try:
+        from .store import get_homeowner_record
+
+        row = get_homeowner_record(token)
+        if row:
+            return row
+    except RuntimeError:
+        pass
     for homeowner in HOMEOWNERS:
         if homeowner["token"] == token:
+            return homeowner
+    return None
+
+
+def get_homeowner_by_property(property_key: str) -> dict | None:
+    try:
+        from .store import get_homeowner_by_property_key
+
+        row = get_homeowner_by_property_key(property_key)
+        if row:
+            return row
+    except RuntimeError:
+        pass
+    for homeowner in HOMEOWNERS:
+        if homeowner["property_key"] == property_key:
             return homeowner
     return None
 
