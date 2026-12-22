@@ -427,6 +427,27 @@
     });
   });
 
+  var compRow = document.getElementById("comp-row");
+  if (compRow) {
+    var compSwipeX = null;
+    var lastCompLog = 0;
+    compRow.addEventListener("pointerdown", function (event) {
+      compSwipeX = event.clientX;
+    });
+    compRow.addEventListener("pointerup", function (event) {
+      if (compSwipeX == null) return;
+      var dx = event.clientX - compSwipeX;
+      compSwipeX = null;
+      if (Math.abs(dx) < 40) return;
+      triggerHaptic();
+      var now = Date.now();
+      if (now - lastCompLog > 800) {
+        lastCompLog = now;
+        postEvent("carousel_swipe", "Recent sales near you", "comps");
+      }
+    });
+  }
+
   var cashCard = document.getElementById("cashout");
   var swipeX = null;
   cashCard.addEventListener("pointerdown", function (event) {

@@ -7,7 +7,7 @@ from datetime import datetime
 
 from .brand import BRAND, advisor_lines
 from .fmt import money
-from .seed import full_address, full_name, nearby_sales
+from .seed import full_address, full_name, get_homeowner, nearby_sales, sold_month_label
 
 
 def esc(value) -> str:
@@ -222,30 +222,60 @@ def _sparkline_svg() -> str:
 </svg>"""
 
 
-def email_inner(homeowner: dict, report_href: str, month_label: str) -> str:
+def _comp_facts(sale: dict) -> str:
+    bits = []
+    if sale.get("beds") not in (None, ""):
+        bits.append(f"{sale['beds']}bd")
+    if sale.get("baths") not in (None, ""):
+        bits.append(f"{sale['baths']}ba")
+    if sale.get("sqft"):
+        bits.append(f"{int(sale['sqft']):,} sqft")
+    return " · ".join(bits)
+
+
+def _comp_photo_html(sale: dict, *, asset_base: str, width: int, height: int) -> str:
+    src = sale.get("photo_src") or ""
+    if src and asset_base:
+        src = asset_base.rstrip("/") + src
+    if not src:
+        return (
+            f'<div style="width:{width}px;height:{height}px;border-radius:12px;background:#f1ede2;'
+            f'color:#465660;font-size:12px;line-height:{height}px;text-align:center;">Photo unavailable</div>'
+        )
+    return (
+        f'<img src="{esc(src)}" alt="{esc(sale["address"])}" width="{width}" height="{height}" '
+        f'style="display:block;width:{width}px;height:{height}px;object-fit:cover;border-radius:12px;border:0;">'
+    )
+
+
+def email_inner(homeowner: dict, report_href: str, month_label: str, asset_base: str = "") -> str:
     """Short monthly email. No home value, so opening it does not burn an AVM."""
     colors = BRAND["colors"]
     advisor = BRAND["advisor"]
     lender = BRAND["lender"]
     serif = BRAND["fonts"]["display_stack"].replace('"', "'")
     sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
-    sales = nearby_sales(homeowner["zip"])
+    sales = nearby_sales(homeowner["zip"], homeowner)
     sale_rows = []
-    tones = (colors["paper_deep"], colors["gold_soft"], colors["accent_soft"], colors["band"])
-    for index, sale in enumerate(sales[:4]):
+    for sale in sales[:3]:
+        sold = sold_month_label(sale["sold_date"])
         sale_rows.append(
             f"""<tr>
-      <td style="padding:10px 0;border-bottom:1px solid {colors["line"]};">
+      <td style="padding:12px 0;border-bottom:1px solid {colors["line"]};">
         <table role="presentation" width="100%" style="width:100%;border-collapse:collapse;">
           <tr>
-            <td style="width:72px;vertical-align:top;">
-              <div style="width:64px;height:52px;border-radius:10px;background:{tones[index % 4]};"></div>
+            <td style="width:118px;vertical-align:top;padding-right:12px;">
+              {_comp_photo_html(sale, asset_base=asset_base, width=110, height=82)}
             </td>
             <td style="vertical-align:top;font-family:{sans};">
-              <div style="font-family:{serif};font-size:22px;line-height:1;color:{colors["navy"]};">${sale["price"]:,}</div>
+              <div style="font-family:{serif};font-size:24px;line-height:1;color:{colors["navy"]};">{esc(money(sale["sold_price"]))}</div>
               <div style="margin-top:4px;font-size:13px;color:{colors["navy"]};">{esc(sale["address"])}</div>
-              <div style="font-size:12px;color:{colors["muted"]};">{esc(sale["city"])}</div>
-              <div style="font-size:12px;color:{colors["muted"]};">{sale["beds"]}bd · {sale["baths"]}ba · {sale["sqft"]:,} sqft</div>
+              <div style="font-size:12px;color:{colors["muted"]};">{esc(sale["neighborhood"])} · {esc(sale["city"])}</div>
+              <div style="font-size:12px;color:{colors["muted"]};">{esc(_comp_facts(sale))}</div>
+              <div style="margin-top:6px;">
+                <span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">Sold {esc(sold)}</span>
+                <a href="{esc(sale["listing_url"])}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">{esc(sale["source"])}</a>
+              </div>
             </td>
           </tr>
         </table>
@@ -310,8 +340,8 @@ def email_inner(homeowner: dict, report_href: str, month_label: str) -> str:
 </div>"""
 
 
-def page_email(homeowner: dict, report_href: str, month_label: str) -> str:
-    inner = email_inner(homeowner, report_href, month_label)
+def page_email(homeowner: dict, report_href: str, month_label: str, asset_base: str = "") -> str:
+    inner = email_inner(homeowner, report_href, month_label, asset_base=asset_base)
     body = f"""{_header(eyebrow="Email preview")}
 <main class="wrap">
   <div class="preview-bar">
@@ -364,6 +394,37 @@ def _refi_card(index: int, binds: dict) -> str:
   <span class="refi-rate" data-k="refi{index}Rate">{_slot(binds, f"refi{index}Rate")}</span>
   <span class="tile-more" data-k="refi{index}Note">{_slot(binds, f"refi{index}Note")}</span>
 </button>"""
+
+
+def _comp_strip(homeowner: dict) -> str:
+    seed = get_homeowner(homeowner["token"]) or homeowner
+    sales = nearby_sales(homeowner["zip"], seed)
+    cards = []
+    for sale in sales[:3]:
+        photo = sale.get("photo_src") or ""
+        img = (
+            f'<img src="{esc(photo)}" alt="{esc(sale["address"])}" width="280" height="168">'
+            if photo
+            else '<div class="comp-fallback">Photo unavailable</div>'
+        )
+        dist = f"{sale['distance_miles']} mi" if sale.get("distance_miles") is not None else sale["neighborhood"]
+        cards.append(
+            f"""<a class="comp-card" href="{esc(sale["listing_url"])}" target="_blank" rel="noopener noreferrer">
+  {img}
+  <div class="comp-body">
+    <span class="sold-pill">Sold {esc(sold_month_label(sale["sold_date"]))}</span>
+    <b>{esc(money(sale["sold_price"]))}</b>
+    <span class="comp-addr">{esc(sale["address"])}</span>
+    <span class="fine">{esc(_comp_facts(sale))}</span>
+    <span class="fine">{esc(sale["neighborhood"])} · {esc(dist)}</span>
+    <span class="tile-more">View on {esc(sale["source"])}</span>
+  </div>
+</a>"""
+        )
+    return f"""<section class="block comps" id="comps">
+    <h2>Recent sales near you</h2>
+    <div class="comp-row" id="comp-row">{''.join(cards)}</div>
+  </section>"""
 
 
 def page_dashboard(report: dict) -> str:
@@ -475,6 +536,8 @@ def page_dashboard(report: dict) -> str:
     <ul class="cash-checks" id="cash-checks">{checks}</ul>
     <button type="button" class="btn" data-cta="ask_cashout">Ask Zalman about this</button>
   </section>
+
+  {_comp_strip(homeowner)}
 
   <section class="ask-card">
     <p>Have questions?</p>

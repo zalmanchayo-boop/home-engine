@@ -288,6 +288,32 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 .cash-checks {{ list-style: none; padding: 0; margin: 0 0 14px; text-align: left; }}
 .cash-checks li {{ display: grid; grid-template-columns: 22px 1fr; gap: 8px; margin: 0 0 10px; color: var(--ink-soft); font-size: 14px; }}
 .check {{ color: var(--gold-ink); font-weight: 700; }}
+.comps {{ padding-bottom: 16px; }}
+.comp-row {{
+  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 2px 2px 8px; -webkit-overflow-scrolling: touch;
+}}
+.comp-card {{
+  flex: 0 0 78%; scroll-snap-align: start; text-decoration: none; color: inherit;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+}}
+.comp-card img, .comp-fallback {{
+  display: block; width: 100%; height: 156px; object-fit: cover; background: var(--paper-deep);
+}}
+.comp-fallback {{
+  display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px;
+}}
+.comp-body {{ padding: 12px 12px 14px; }}
+.comp-body b {{
+  display: block; font-family: var(--display); font-size: 28px; color: var(--navy);
+  margin: 6px 0 2px; letter-spacing: -.03em;
+}}
+.comp-addr, .comp-body .fine, .comp-body .tile-more {{ display: block; }}
+.comp-body .tile-more {{ margin-top: 6px; }}
+.sold-pill {{
+  display: inline-flex; border-radius: 999px; padding: 3px 8px;
+  background: var(--gold-soft); color: var(--gold-ink); font-size: 11px; font-weight: 700;
+}}
 .ask-card p {{ margin: 0 0 10px; font-family: var(--display); font-size: 28px; color: var(--navy); }}
 .digest-legal {{ text-align: center; }}
 

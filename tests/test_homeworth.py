@@ -252,6 +252,9 @@ class PageTests(unittest.TestCase):
         self.assertIn("See your value", page.text)
         self.assertIn("Your new home value estimate is ready", page.text)
         self.assertIn("Recently sold nearby", page.text)
+        self.assertIn("266 10th St #3", page.text)
+        self.assertIn("/hw-static/comps/11215-266-10th.jpg", page.text)
+        self.assertIn("Sold Dec 2026", page.text)
         self.assertIn(f"/d/{token}?src=email", page.text)
         self.assertIn("HomeWorth", page.text)
         self.assertNotIn("$2,150,000", page.text)
@@ -402,6 +405,9 @@ class PageTests(unittest.TestCase):
         self.assertIn("If you bought another home, how much could you afford?", opened.text)
         self.assertIn("Keep 3.25% + HELOC", opened.text)
         self.assertIn("Create an emergency reserve", opened.text)
+        self.assertIn("Recent sales near you", opened.text)
+        self.assertIn("266 10th St #3", opened.text)
+        self.assertIn("/hw-static/comps/11215-266-10th.jpg", opened.text)
         self.assertEqual(server.provider.value_calls, self.calls + 1)
 
         for event_type, detail in (
@@ -431,6 +437,38 @@ class PageTests(unittest.TestCase):
         self.assertIn("tile_tap", kinds)
         self.assertIn("carousel_swipe", kinds)
         self.assertIn("cta_click", kinds)
+
+    def test_sold_comp_photos_are_local_and_served(self):
+        from homeworth.seed import COMP_PHOTO_DIR, HOMEOWNERS, nearby_sales
+
+        for homeowner in HOMEOWNERS:
+            sales = nearby_sales(homeowner["zip"], homeowner)
+            self.assertGreaterEqual(len(sales), 3)
+            for sale in sales:
+                for key in (
+                    "address",
+                    "sold_price",
+                    "sold_date",
+                    "beds",
+                    "baths",
+                    "sqft",
+                    "distance_miles",
+                    "photo_url",
+                    "listing_url",
+                    "source",
+                ):
+                    self.assertIn(key, sale)
+                self.assertTrue(sale["photo_src"].startswith("/hw-static/comps/"))
+                photo = COMP_PHOTO_DIR / sale["photo_file"]
+                self.assertTrue(photo.is_file(), sale["photo_file"])
+                self.assertGreater(photo.stat().st_size, 20_000)
+                served = self.client.get(sale["photo_src"])
+                self.assertEqual(served.status_code, 200)
+                self.assertEqual(served.headers["content-type"], "image/jpeg")
+                self.assertGreater(len(served.content), 20_000)
+                self.assertTrue(sale["listing_url"].startswith("https://www.redfin.com/"))
+                self.assertEqual(sale["source"], "Redfin")
+                self.assertIsNotNone(sale["distance_miles"])
 
 
 if __name__ == "__main__":

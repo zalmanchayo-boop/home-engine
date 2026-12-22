@@ -142,6 +142,18 @@ def homeworth_css():
     return Response(render_css(), media_type="text/css")
 
 
+@router.get("/hw-static/comps/{name}")
+def homeworth_comp_photo(name: str):
+    if not re.fullmatch(r"[a-z0-9._-]+\.jpg", name or ""):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "static" / "comps" / name
+    if not path.is_file():
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return Response(path.read_bytes(), media_type="image/jpeg")
+
+
 @router.get("/hw-static/{name}")
 def homeworth_js(name: str):
     if name not in STATIC_JS:
@@ -164,8 +176,9 @@ def email_preview(token: str, request: Request):
     homeowner = _known(token)
     if homeowner is None:
         return HTMLResponse(page_not_found(), status_code=404)
-    href = str(request.base_url).rstrip("/") + f"/d/{token}?src=email"
-    return HTMLResponse(page_email(homeowner, href, _month_label()))
+    base = str(request.base_url).rstrip("/")
+    href = base + f"/d/{token}?src=email"
+    return HTMLResponse(page_email(homeowner, href, _month_label(), asset_base=base))
 
 
 @router.get("/d/{token}", response_class=HTMLResponse)
