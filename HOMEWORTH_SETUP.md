@@ -12,8 +12,8 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `HOMEWORTH_REPLY_TO` | Defaults to `zchayo@mfmbankers.com`. |
 | `HOMEWORTH_BASE_URL` | Defaults to `https://home-engine.onrender.com`. Used for absolute email links and photos. |
 | `HOMEWORTH_ADMIN_TOKEN` | Bearer / query / cookie token for `/admin/homeworth` and `/api/homeworth/*`. |
-| `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete in the browser, and as a Street View fallback when `GOOGLE_STREET_VIEW_API_KEY` is unset. |
-| `GOOGLE_STREET_VIEW_API_KEY` | Optional server key for Street View Static + metadata. Comp photos try a public listing image first, then a cached 640x420 front-of-house Street View shot, then a tight zoom-19 aerial of the lot. Enable Street View Static API on the key. A browser referrer-restricted key will not work for server fetches. |
+| `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete in the browser. |
+| `GOOGLE_STREET_VIEW_API_KEY` | Unused for HomeWorth comps. Comp photos come from Realtor.com MLS listing images, then a tight zoom-19 aerial of the lot. |
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
 | `LO_INSTANT_ALERT_COOLDOWN_MINUTES` | Minutes before the same homeowner can trigger another instant loan-officer email. Defaults to `15`. `ask_advisor` and `expert_opinion_requested` still send immediately. |
 

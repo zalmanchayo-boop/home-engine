@@ -240,6 +240,16 @@ def _sold_badge_label(sale: dict) -> str:
     return sold_month_label(sold)
 
 
+def _comp_badge_label(sale: dict) -> str:
+    status = str(sale.get("listing_status") or "").strip().lower().replace("-", "_")
+    if status in {"for_sale", "for sale", "active", "new", "ready_to_build", "pending"}:
+        return "For sale"
+    sold = _sold_badge_label(sale)
+    if sold:
+        return f"Sold {sold}"
+    return ""
+
+
 def _comp_facts(sale: dict) -> str:
     bits = []
     if sale.get("beds") not in (None, ""):
@@ -258,7 +268,7 @@ def _comp_photo_html(sale: dict, *, asset_base: str, width: int, height: int) ->
     if not src:
         return (
             f'<div style="width:{width}px;height:{height}px;border-radius:12px;background:#f1ede2;'
-            f'color:#465660;font-size:12px;line-height:{height}px;text-align:center;">Nearby sale</div>'
+            f'color:#465660;font-size:12px;line-height:{height}px;text-align:center;">Nearby home</div>'
         )
     return (
         f'<img src="{esc(src)}" alt="{esc(sale["address"])}" width="{width}" height="{height}" '
@@ -283,7 +293,7 @@ def email_inner(
     sales = sales if sales is not None else comps_for_homeowner(homeowner, allow_sample=True)
     sale_rows = []
     for sale in sales[:3]:
-        sold = _sold_badge_label(sale)
+        sold = _comp_badge_label(sale)
         sale_rows.append(
             f"""<tr>
       <td style="padding:12px 0;border-bottom:1px solid {colors["line"]};">
@@ -298,7 +308,7 @@ def email_inner(
               <div style="font-size:12px;color:{colors["muted"]};">{esc(sale.get("neighborhood") or "")} · {esc(sale.get("city") or "")}</div>
               <div style="font-size:12px;color:{colors["muted"]};">{esc(_comp_facts(sale))}</div>
               <div style="margin-top:6px;">
-                {f'<span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">Sold {esc(sold)}</span>' if sold else ""}
+                {f'<span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">{esc(sold)}</span>' if sold else ""}
                 <a href="{esc(sale.get("listing_url") or "#")}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">View listing</a>
               </div>
             </td>
@@ -346,10 +356,10 @@ def email_inner(
     <span data-region-end="advisor"></span>
   </td></tr>
   <tr><td style="padding:8px 20px 18px;background:{colors["paper"]};">
-    <div style="font-family:{serif};font-size:28px;color:{colors["navy"]};margin:0 0 8px;">Recently sold nearby</div>
+    <div style="font-family:{serif};font-size:28px;color:{colors["navy"]};margin:0 0 8px;">Nearby comps</div>
     <table role="presentation" width="100%" style="width:100%;border-collapse:collapse;">{''.join(sale_rows)}</table>
     <div style="margin-top:14px;text-align:center;">
-      <a href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:14px;padding:12px 18px;border-radius:999px;">View all recently sold homes</a>
+      <a href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:14px;padding:12px 18px;border-radius:999px;">View nearby comps</a>
     </div>
   </td></tr>
   <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
@@ -433,23 +443,23 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
     cards = []
     if not sales:
         return """<section class="block comps" id="comps">
-    <h2>Recent sales near you</h2>
-    <p class="fine">Nearby sales will appear after this month's estimate is opened.</p>
+    <h2>Nearby comps</h2>
+    <p class="fine">Nearby comps will appear after this month's estimate is opened.</p>
   </section>"""
     for sale in sales[:3]:
         photo = sale.get("photo_src") or sale.get("photo_url") or ""
         img = (
             f'<img src="{esc(photo)}" alt="{esc(sale["address"])}" width="280" height="168">'
             if photo
-            else '<div class="comp-fallback">Nearby sale</div>'
+            else '<div class="comp-fallback">Nearby home</div>'
         )
         dist = (
             f"{sale['distance_miles']} mi"
             if sale.get("distance_miles") is not None
             else (sale.get("neighborhood") or "")
         )
-        sold_label = _sold_badge_label(sale)
-        sold_html = f'<span class="sold-pill">Sold {esc(sold_label)}</span>' if sold_label else ""
+        sold_label = _comp_badge_label(sale)
+        sold_html = f'<span class="sold-pill">{esc(sold_label)}</span>' if sold_label else ""
         cards.append(
             f"""<a class="comp-card" href="{esc(sale.get("listing_url") or "#")}" target="_blank" rel="noopener noreferrer">
   {img}
@@ -464,7 +474,7 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
 </a>"""
         )
     return f"""<section class="block comps" id="comps">
-    <h2>Recent sales near you</h2>
+    <h2>Nearby comps</h2>
     <div class="comp-row" id="comp-row">{''.join(cards)}</div>
   </section>"""
 

@@ -1,8 +1,8 @@
 """Comp photo lookup with a local cache. Never raises into page rendering.
 
-RentCast AVM comps do not include listing photos. This module tries a public
-listing image by address, then Google Street View when a Maps key is set, then
-a tight aerial crop of the lot. Successful bytes are cached under DATA_DIR.
+RentCast AVM comps do not include listing photos. This module looks up the
+Realtor.com property by address, downloads a cached MLS listing JPEG, and
+falls back to a tight aerial crop of the lot when Realtor.com has no image.
 """
 from __future__ import annotations
 
@@ -13,21 +13,55 @@ import os
 import re
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import quote_plus
+from urllib.parse import quote, quote_plus
 
 import httpx
 
-from ..config import google_street_view_api_key
 from ..store import db_path
 
 HttpGet = Callable[..., Any]
-USER_AGENT = "HomeWorth/1.0 (comp photo cache; +https://home-engine.onrender.com)"
-PHOTO_TIMEOUT = 2.5
-STREET_VIEW_TIMEOUT = 4.0
+HttpPost = Callable[..., Any]
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+)
+PHOTO_TIMEOUT = 4.5
 CACHE_ROUTE = "/hw-static/comp-cache"
-STREET_VIEW_SIZE = "640x420"
 AERIAL_ZOOM = 19
-PREFERRED_SOURCES = {"listing", "streetview"}
+PHOTO_CACHE_VERSION = 2
+PREFERRED_SOURCES = {"listing"}
+REALTOR_GRAPHQL_URL = "https://www.realtor.com/frontdoor/graphql"
+REALTOR_SUGGEST_URLS = (
+    "https://parser-external.geo.moveaws.com/suggest"
+    "?input={query}&client_id=rdc-x&limit=5&area_types=address",
+    # Same public suggest API on the current Realtor.com parser host. The
+    # moveaws hostname can 410 during Realtor.com parser migrations.
+    "https://api.frontdoor.realtor.com/parser/suggest"
+    "?input={query}&client_id=rdc-x&limit=5&area_types=address",
+)
+REALTOR_GRAPHQL_QUERY = """
+query Home($propertyId: ID!) {
+  home(property_id: $propertyId) {
+    status
+    href
+    permalink
+    last_sold_date
+    primary_photo { href }
+    photos { href tags { label probability } }
+    property_history { date event_name listing { photos { href } } }
+  }
+}
+""".strip()
+REALTOR_HEADERS = {
+    "Content-Type": "application/json",
+    "rdc-client-name": "RDC_WEB_DETAILS_PAGE",
+    "rdc-client-version": "2.0.0",
+    "Accept": "application/json",
+    "Origin": "https://www.realtor.com",
+    "Referer": "https://www.realtor.com/",
+}
+AERIAL_TAG_MARKERS = ("aerial", "map", "parcel", "satellite", "lot_map")
+ACTIVE_STATUSES = {"for_sale", "for sale", "active", "new", "ready_to_build", "pending"}
 
 
 def photo_lookup_enabled() -> bool:
@@ -92,22 +126,36 @@ def _save_bytes(address: str, content: bytes, *, source: str, extra: dict[str, A
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(content)
     tmp.replace(path)
-    meta = {"source": source, **(extra or {})}
+    meta = {"source": source, "version": PHOTO_CACHE_VERSION, **(extra or {})}
     _write_meta(address, meta)
     return f"{CACHE_ROUTE}/{path.name}"
+
+
+def _headers(extra: dict | None = None) -> dict[str, str]:
+    return {"User-Agent": USER_AGENT, **(extra or {})}
 
 
 def _get(http_get: HttpGet, url: str, *, timeout: float = PHOTO_TIMEOUT, headers: dict | None = None):
     return http_get(
         url,
-        headers={"User-Agent": USER_AGENT, **(headers or {})},
+        headers=_headers(headers),
+        timeout=timeout,
+        follow_redirects=True,
+    )
+
+
+def _post(http_post: HttpPost, url: str, *, payload: dict, timeout: float = PHOTO_TIMEOUT, headers: dict | None = None):
+    return http_post(
+        url,
+        json=payload,
+        headers=_headers(headers),
         timeout=timeout,
         follow_redirects=True,
     )
 
 
 def _download_image(url: str, *, http_get: HttpGet, timeout: float = PHOTO_TIMEOUT) -> bytes:
-    if not url or not url.startswith("http"):
+    if not url or not str(url).startswith("http"):
         return b""
     response = _get(http_get, url, timeout=timeout)
     status = getattr(response, "status_code", 0)
@@ -119,102 +167,228 @@ def _download_image(url: str, *, http_get: HttpGet, timeout: float = PHOTO_TIMEO
     return content if _looks_like_image(content, str(content_type)) else b""
 
 
-def _redfin_photo_url(address: str, *, http_get: HttpGet) -> str:
-    query = quote_plus(address)
-    url = f"https://www.redfin.com/stingray/do/location-autocomplete?location={query}&v=2"
-    response = _get(http_get, url, headers={"Accept": "application/json"})
-    text = getattr(response, "text", "") or ""
-    if text.startswith("{}&&"):
-        text = text[4:]
-    match = re.search(r'"url"\s*:\s*"(/[^"]+/home/\d+)"', text)
-    if not match:
-        match = re.search(r"(/[A-Z]{2}/[^\"']+/home/\d+)", text)
-    if not match:
+def upgrade_realtor_photo_url(url: str) -> str:
+    """Turn Realtor.com thumbnail URLs into the ~1024px original JPEG."""
+    text = str(url or "").strip()
+    if not text:
         return ""
-    listing = "https://www.redfin.com" + match.group(1).encode("utf-8").decode("unicode_escape")
-    page = _get(http_get, listing, headers={"Accept": "text/html"})
-    html = getattr(page, "text", "") or ""
-    og = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', html, flags=re.I)
-    if not og:
-        og = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', html, flags=re.I)
-    if og:
-        return og.group(1).replace("\\u002F", "/")
-    cdn = re.search(r"https://ssl\.cdn-redfin\.com/photo/[^\"'\s]+", html)
-    return cdn.group(0) if cdn else ""
+    if text.startswith("http://"):
+        text = "https://" + text[len("http://") :]
+    text = re.sub(r"-w\d+(?:_h\d+)?(?=\.(?:jpg|jpeg|webp)$)", "od", text, flags=re.I)
+    text = re.sub(r"(?<=[0-9a-f])[smltr](?=\.(?:jpg|jpeg|webp)$)", "od", text, flags=re.I)
+    return text
 
 
-def _realtor_photo_url(address: str, *, http_get: HttpGet) -> str:
-    query = quote_plus(address)
-    url = (
-        "https://parser-external.geo.moveaws.com/suggest"
-        f"?input={query}&client_id=rdc-home&limit=1&area_types=address"
-    )
-    response = _get(http_get, url, headers={"Accept": "application/json"})
-    payload = {}
+def _norm_addr(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (value or "").lower()).strip()
+
+
+def pick_realtor_address_hit(hits: list, address: str) -> dict[str, Any]:
+    wanted = _norm_addr(address)
+    best: dict[str, Any] = {}
+    best_score = -1
+    for hit in hits or []:
+        if not isinstance(hit, dict):
+            continue
+        area = str(hit.get("area_type") or "address")
+        if area and area != "address":
+            continue
+        mpr_id = str(hit.get("mpr_id") or "").strip()
+        if not mpr_id:
+            continue
+        line = _norm_addr(str(hit.get("line") or ""))
+        city = _norm_addr(str(hit.get("city") or ""))
+        postal = str(hit.get("postal_code") or "")
+        full = " ".join(_norm_addr(str(item)) for item in (hit.get("full_address") or []) if item)
+        score = 0
+        if line and line in wanted:
+            score += 4
+        if city and city in wanted:
+            score += 2
+        if postal and postal in (address or ""):
+            score += 2
+        if full and any(part and part in wanted for part in full.split("  ")):
+            score += 1
+        if score > best_score:
+            best = hit
+            best_score = score
+    if best_score >= 4:
+        return best
+    return best if best_score >= 0 else {}
+
+
+def _photo_href(photo: Any) -> str:
+    if isinstance(photo, str):
+        return photo.strip()
+    if isinstance(photo, dict):
+        return str(photo.get("href") or "").strip()
+    return ""
+
+
+def _photo_labels(photo: Any) -> list[str]:
+    if not isinstance(photo, dict):
+        return []
+    labels = []
+    for tag in photo.get("tags") or []:
+        if isinstance(tag, dict):
+            labels.append(str(tag.get("label") or "").strip().lower())
+        elif isinstance(tag, str):
+            labels.append(tag.strip().lower())
+    return [label for label in labels if label]
+
+
+def is_aerial_photo(photo: Any) -> bool:
+    labels = _photo_labels(photo)
+    return any(any(marker in label for marker in AERIAL_TAG_MARKERS) for label in labels)
+
+
+def _first_non_aerial(photos: list) -> str:
+    aerial = ""
+    for photo in photos or []:
+        href = _photo_href(photo)
+        if not href:
+            continue
+        if is_aerial_photo(photo):
+            if not aerial:
+                aerial = href
+            continue
+        return href
+    return ""
+
+
+def _history_photos(home: dict) -> list:
+    events = [item for item in (home.get("property_history") or []) if isinstance(item, dict)]
+    events.sort(key=lambda item: str(item.get("date") or ""), reverse=True)
+    photos = []
+    for event in events:
+        listing = event.get("listing") or {}
+        if not isinstance(listing, dict):
+            continue
+        for photo in listing.get("photos") or []:
+            photos.append(photo)
+    return photos
+
+
+def select_realtor_photo_url(home: dict) -> str:
+    """Prefer a front/exterior listing photo, then historical listing photos, then primary."""
+    if not isinstance(home, dict):
+        return ""
+    current = list(home.get("photos") or [])
+    primary = home.get("primary_photo")
+    chosen = _first_non_aerial(current)
+    if not chosen and primary and not is_aerial_photo(primary):
+        chosen = _photo_href(primary)
+    if not chosen:
+        chosen = _first_non_aerial(_history_photos(home))
+    if not chosen:
+        chosen = _photo_href(primary)
+    if not chosen and current:
+        chosen = _photo_href(current[0])
+    if not chosen:
+        history = _history_photos(home)
+        if history:
+            chosen = _photo_href(history[0])
+    return upgrade_realtor_photo_url(chosen)
+
+
+def realtor_listing_url(home: dict) -> str:
+    href = str((home or {}).get("href") or "").strip()
+    if href.startswith("http"):
+        return href
+    permalink = str((home or {}).get("permalink") or "").strip().strip("/")
+    if permalink:
+        return f"https://www.realtor.com/realestateandhomes-detail/{permalink}"
+    return ""
+
+
+def _json_payload(response: Any) -> dict:
     try:
         payload = response.json() if hasattr(response, "json") else {}
     except Exception:
         payload = {}
-    hits = []
-    if isinstance(payload, dict):
-        hits = payload.get("autocomplete") or payload.get("results") or []
-    slug = ""
-    if hits and isinstance(hits[0], dict):
-        slug = hits[0].get("slug_id") or hits[0].get("mpr_id") or ""
-        photo = hits[0].get("photo") or hits[0].get("image") or ""
-        if isinstance(photo, str) and photo.startswith("http"):
-            return photo
-    if not slug:
-        return ""
-    listing = f"https://www.realtor.com/realestateandhomes-detail/{slug}"
-    page = _get(http_get, listing, headers={"Accept": "text/html"})
-    html = getattr(page, "text", "") or ""
-    og = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', html, flags=re.I)
-    return og.group(1) if og else ""
+    return payload if isinstance(payload, dict) else {}
 
 
-def _location_param(address: str, lat: Any = None, lon: Any = None) -> str:
-    if lat not in (None, "") and lon not in (None, ""):
+def realtor_mpr_id(address: str, *, http_get: HttpGet) -> tuple[str, bool]:
+    """Return (mpr_id, reached). reached is False when every suggest call failed."""
+    query = quote(address or "", safe="")
+    if not query:
+        return "", False
+    reached = False
+    for template in REALTOR_SUGGEST_URLS:
         try:
-            return f"{float(lat)},{float(lon)}"
-        except (TypeError, ValueError):
-            pass
-    return address
+            response = _get(
+                http_get,
+                template.format(query=query),
+                headers={"Accept": "application/json"},
+            )
+            if getattr(response, "status_code", 0) >= 400:
+                continue
+            reached = True
+            payload = _json_payload(response)
+            hits = payload.get("autocomplete") or payload.get("results") or []
+            match = pick_realtor_address_hit(hits if isinstance(hits, list) else [], address)
+            mpr_id = str(match.get("mpr_id") or "").strip()
+            if mpr_id:
+                return mpr_id, True
+        except Exception:
+            continue
+    return "", reached
 
 
-def street_view_metadata_url(address: str, *, lat: Any = None, lon: Any = None) -> str:
-    key = google_street_view_api_key()
-    location = _location_param(address, lat, lon)
-    if not key or not location:
-        return ""
-    return (
-        "https://maps.googleapis.com/maps/api/streetview/metadata"
-        f"?location={quote_plus(location)}&source=outdoor&key={quote_plus(key)}"
+def realtor_home(mpr_id: str, *, http_post: HttpPost) -> tuple[dict[str, Any], bool]:
+    if not mpr_id or http_post is None:
+        return {}, False
+    response = _post(
+        http_post,
+        REALTOR_GRAPHQL_URL,
+        payload={
+            "operationName": "Home",
+            "query": REALTOR_GRAPHQL_QUERY,
+            "variables": {"propertyId": str(mpr_id)},
+        },
+        headers=REALTOR_HEADERS,
     )
+    if getattr(response, "status_code", 0) >= 400:
+        return {}, False
+    payload = _json_payload(response)
+    home = ((payload.get("data") or {}).get("home") or {})
+    if not isinstance(home, dict) or not home:
+        return {}, True
+    return home, True
 
 
-def street_view_url(address: str, *, lat: Any = None, lon: Any = None, size: str = STREET_VIEW_SIZE) -> str:
-    key = google_street_view_api_key()
-    location = _location_param(address, lat, lon)
-    if not key or not location:
-        return ""
-    return (
-        "https://maps.googleapis.com/maps/api/streetview"
-        f"?size={size}&location={quote_plus(location)}&source=outdoor"
-        f"&return_error_code=true&key={quote_plus(key)}"
-    )
-
-
-def street_view_available(address: str, *, lat: Any = None, lon: Any = None, http_get: HttpGet) -> bool:
-    url = street_view_metadata_url(address, lat=lat, lon=lon)
-    if not url:
-        return False
-    response = _get(http_get, url, timeout=STREET_VIEW_TIMEOUT, headers={"Accept": "application/json"})
-    try:
-        payload = response.json() if hasattr(response, "json") else {}
-    except Exception:
-        payload = {}
-    return isinstance(payload, dict) and str(payload.get("status") or "") == "OK"
+def lookup_realtor_listing(
+    address: str,
+    *,
+    http_get: HttpGet,
+    http_post: HttpPost | None,
+) -> dict[str, Any]:
+    """Return Realtor.com photo + listing metadata. Empty dict on miss or failure."""
+    if not address or http_post is None:
+        return {}
+    mpr_id, suggest_reached = realtor_mpr_id(address, http_get=http_get)
+    if not mpr_id:
+        return {"realtor": "miss"} if suggest_reached else {}
+    home, graphql_reached = realtor_home(mpr_id, http_post=http_post)
+    if not graphql_reached:
+        return {}
+    if not home:
+        return {"realtor": "miss", "mpr_id": mpr_id}
+    photo_url = select_realtor_photo_url(home)
+    status = str(home.get("status") or "").strip().lower()
+    listing_url = realtor_listing_url(home)
+    sold_date = str(home.get("last_sold_date") or "").strip()[:10]
+    result = {
+        "realtor": "ok" if photo_url else "miss",
+        "mpr_id": mpr_id,
+        "photo_url": photo_url,
+        "listing_url": listing_url,
+        "listing_status": status,
+        "sold_date": sold_date if status == "sold" else "",
+        "home": home,
+    }
+    return result
 
 
 def aerial_url(lat: float, lon: float, *, zoom: int = AERIAL_ZOOM, width: int = 640, height: int = 420) -> str:
@@ -262,49 +436,54 @@ def _cache_is_fresh(address: str) -> bool:
         return False
     meta = cached_photo_meta(address)
     source = str(meta.get("source") or "")
-    if source in PREFERRED_SOURCES:
+    version = int(meta.get("version") or 0)
+    if source in PREFERRED_SOURCES and version >= PHOTO_CACHE_VERSION:
         return True
-    if google_street_view_api_key() and meta.get("streetview") != "miss" and source != "streetview":
-        return False
-    if source == "aerial" and int(meta.get("zoom") or 0) >= AERIAL_ZOOM:
+    if source == "aerial" and version >= PHOTO_CACHE_VERSION and meta.get("realtor") == "miss":
         return True
-    if not meta:
-        # Legacy aerial/listing bytes: refresh when a better provider can run.
-        return not photo_lookup_enabled()
-    return source == "aerial"
+    if not photo_lookup_enabled():
+        return True
+    return False
 
 
-def _listing_photo(address: str, *, http_get: HttpGet) -> bytes:
-    for finder in (_redfin_photo_url, _realtor_photo_url):
-        try:
-            remote = finder(address, http_get=http_get)
-            blob = _download_image(remote, http_get=http_get) if remote else b""
-            if blob:
-                return blob
-        except Exception:
-            continue
+def apply_cached_listing_meta(comp: dict) -> dict:
+    """Overlay Realtor.com listing URL, status, and sold date from the photo cache."""
+    row = dict(comp)
+    address = (row.get("address") or "").strip()
+    if not address:
+        return row
+    meta = cached_photo_meta(address)
+    listing_url = str(meta.get("listing_url") or "").strip()
+    if listing_url:
+        row["listing_url"] = listing_url
+    status = str(meta.get("listing_status") or "").strip().lower()
+    if status:
+        row["listing_status"] = status
+    sold_date = str(meta.get("sold_date") or "").strip()
+    if status == "sold" and sold_date:
+        row["sold_date"] = sold_date
+        row["sold_date_source"] = "realtor"
+    if status in ACTIVE_STATUSES:
+        row["sold_date"] = ""
+    return row
+
+
+def _download_realtor_photo(photo_url: str, *, http_get: HttpGet) -> bytes:
+    upgraded = upgrade_realtor_photo_url(photo_url)
+    blob = _download_image(upgraded, http_get=http_get) if upgraded else b""
+    if blob:
+        return blob
+    if photo_url and photo_url != upgraded:
+        return _download_image(photo_url, http_get=http_get)
     return b""
 
 
-def _street_view_photo(comp: dict, *, http_get: HttpGet) -> tuple[bytes, str]:
-    address = (comp.get("address") or "").strip()
-    if not google_street_view_api_key() or not address:
-        return b"", "skip"
-    lat, lon = comp.get("lat"), comp.get("lon")
-    try:
-        if not street_view_available(address, lat=lat, lon=lon, http_get=http_get):
-            return b"", "miss"
-        blob = _download_image(
-            street_view_url(address, lat=lat, lon=lon),
-            http_get=http_get,
-            timeout=STREET_VIEW_TIMEOUT,
-        )
-        return (blob, "ok") if blob else (b"", "miss")
-    except Exception:
-        return b"", "miss"
-
-
-def enrich_comp_photo(comp: dict, *, http_get: HttpGet | None = None) -> str:
+def enrich_comp_photo(
+    comp: dict,
+    *,
+    http_get: HttpGet | None = None,
+    http_post: HttpPost | None = None,
+) -> str:
     """Return a local or remote photo URL. Empty string if nothing could be fetched."""
     existing = (comp.get("photo_src") or comp.get("photo_url") or "").strip()
     if _is_sample_photo(existing):
@@ -318,17 +497,25 @@ def enrich_comp_photo(comp: dict, *, http_get: HttpGet | None = None) -> str:
     if not photo_lookup_enabled():
         return cached or ""
     getter = http_get or httpx.get
-    streetview_mark = cached_photo_meta(address).get("streetview") or ""
+    poster = http_post if http_post is not None else (None if http_get is not None else httpx.post)
+    realtor_mark = ""
+    listing_extra: dict[str, Any] = {}
     try:
-        listing = _listing_photo(address, http_get=getter)
+        listing = lookup_realtor_listing(address, http_get=getter, http_post=poster)
         if listing:
-            return _save_bytes(address, listing, source="listing")
-        if streetview_mark != "miss":
-            street, status = _street_view_photo(comp, http_get=getter)
-            if street:
-                return _save_bytes(address, street, source="streetview", extra={"streetview": "ok"})
-            if status == "miss":
-                streetview_mark = "miss"
+            realtor_mark = str(listing.get("realtor") or "")
+            listing_extra = {
+                key: listing[key]
+                for key in ("mpr_id", "listing_url", "listing_status", "sold_date")
+                if listing.get(key)
+            }
+            photo_url = str(listing.get("photo_url") or "")
+            blob = _download_realtor_photo(photo_url, http_get=getter) if photo_url else b""
+            if blob:
+                extra = {"provider": "realtor", "realtor": "ok", **listing_extra}
+                return _save_bytes(address, blob, source="listing", extra=extra)
+        if cached and realtor_mark != "miss":
+            return cached
         lat = comp.get("lat")
         lon = comp.get("lon")
         if lat in (None, "") or lon in (None, ""):
@@ -338,22 +525,29 @@ def enrich_comp_photo(comp: dict, *, http_get: HttpGet | None = None) -> str:
         if lat not in (None, "") and lon not in (None, ""):
             blob = _download_image(aerial_url(float(lat), float(lon)), http_get=getter)
             if blob:
-                extra = {"zoom": AERIAL_ZOOM}
-                if streetview_mark:
-                    extra["streetview"] = streetview_mark
+                extra = {"zoom": AERIAL_ZOOM, **listing_extra}
+                if realtor_mark:
+                    extra["realtor"] = realtor_mark
+                elif cached:
+                    extra["realtor"] = cached_photo_meta(address).get("realtor") or ""
                 return _save_bytes(address, blob, source="aerial", extra=extra)
     except Exception:
         return cached or ""
     return cached or ""
 
 
-def enrich_comps(comps: list[dict], *, http_get: HttpGet | None = None) -> list[dict]:
+def enrich_comps(
+    comps: list[dict],
+    *,
+    http_get: HttpGet | None = None,
+    http_post: HttpPost | None = None,
+) -> list[dict]:
     rows = []
     for comp in comps:
         row = dict(comp)
-        photo = enrich_comp_photo(row, http_get=http_get)
+        photo = enrich_comp_photo(row, http_get=http_get, http_post=http_post)
         if photo:
             row["photo_url"] = photo
             row["photo_src"] = photo
-        rows.append(row)
+        rows.append(apply_cached_listing_meta(row))
     return rows
