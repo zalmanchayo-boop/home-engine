@@ -411,7 +411,7 @@ def get_cached_comps(property_key: str, *, when: date | datetime | None = None) 
     return comps
 
 
-VERIFIED_SOLD_DATE_SOURCES = {"rentcast", "sale", "rentcast_sale", "seed", "redfin"}
+VERIFIED_SOLD_DATE_SOURCES = {"rentcast", "sale", "rentcast_sale", "seed", "redfin", "realtor"}
 
 
 def verified_sold_date(source: str, sold_date: str, sold_date_source: str) -> bool:

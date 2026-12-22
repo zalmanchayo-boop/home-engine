@@ -443,7 +443,7 @@
       var now = Date.now();
       if (now - lastCompLog > 800) {
         lastCompLog = now;
-        postEvent("carousel_swipe", "Recent sales near you", "comps");
+        postEvent("carousel_swipe", "Nearby comps", "comps");
       }
     });
   }

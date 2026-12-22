@@ -259,12 +259,16 @@ class CompAndPhotoTests(unittest.TestCase):
                 raise RuntimeError("skip listing lookup")
 
         try:
+            fake = Fake()
             photo = enrich_comp_photo(
                 {"address": "200 Cache Road, Ocala, FL 34471", "lat": 29.18, "lon": -82.14},
-                http_get=Fake(),
+                http_get=fake,
             )
             self.assertTrue(photo.startswith("/hw-static/comp-cache/"))
-            again = enrich_comp_photo({"address": "200 Cache Road, Ocala, FL 34471"})
+            again = enrich_comp_photo(
+                {"address": "200 Cache Road, Ocala, FL 34471", "lat": 29.18, "lon": -82.14},
+                http_get=fake,
+            )
             self.assertEqual(again, photo)
         finally:
             os.environ["HOMEWORTH_PHOTO_LOOKUP"] = "0"

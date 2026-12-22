@@ -1,4 +1,4 @@
-"""PR 6: loan officer display names, Street View comps, listing links, sold dates."""
+"""PR 6: loan officer display names, listing links, and sold dates."""
 from __future__ import annotations
 
 import os
@@ -142,7 +142,6 @@ class CompPhotoAndListingTests(unittest.TestCase):
         reset_tables()
         os.environ["HOMEWORTH_PHOTO_LOOKUP"] = "1"
         os.environ.pop("GOOGLE_MAPS_API_KEY", None)
-        os.environ.pop("GOOGLE_STREET_VIEW_API_KEY", None)
         self.address = "200 Cache Road, Ocala, FL 34471"
         path = cached_photo_path(self.address)
         meta = path.with_suffix(".json")
@@ -154,65 +153,8 @@ class CompPhotoAndListingTests(unittest.TestCase):
     def tearDown(self):
         os.environ["HOMEWORTH_PHOTO_LOOKUP"] = "0"
         os.environ.pop("GOOGLE_MAPS_API_KEY", None)
-        os.environ.pop("GOOGLE_STREET_VIEW_API_KEY", None)
 
-    def test_street_view_is_fetched_cached_and_preferred_over_aerial(self):
-        os.environ["GOOGLE_STREET_VIEW_API_KEY"] = "sv-test-key"
-        calls = []
-
-        def fake_get(url, *args, **kwargs):
-            calls.append(url)
-            if "streetview/metadata" in url:
-                self.assertIn("source=outdoor", url)
-                return FakeResponse(payload={"status": "OK"}, content_type="application/json", content=b"{}")
-            if "/streetview?" in url:
-                self.assertIn("size=640x420", url)
-                self.assertIn("source=outdoor", url)
-                self.assertIn("return_error_code=true", url)
-                return FakeResponse(content=JPEG)
-            raise RuntimeError("listing lookup blocked")
-
-        photo = enrich_comp_photo(
-            {"address": self.address, "lat": 29.18, "lon": -82.14},
-            http_get=fake_get,
-        )
-        self.assertTrue(photo.startswith("/hw-static/comp-cache/"))
-        self.assertEqual(cached_photo_meta(self.address).get("source"), "streetview")
-        self.assertTrue(any("streetview/metadata" in url for url in calls))
-        google_calls = [url for url in calls if "googleapis.com" in url]
-        again = enrich_comp_photo({"address": self.address, "lat": 29.18, "lon": -82.14}, http_get=fake_get)
-        self.assertEqual(again, photo)
-        self.assertEqual([url for url in calls if "googleapis.com" in url], google_calls)
-        self.assertFalse(any("World_Imagery" in url for url in calls))
-
-    def test_listing_photo_wins_before_street_view(self):
-        os.environ["GOOGLE_STREET_VIEW_API_KEY"] = "sv-test-key"
-        listing_url = "https://ssl.cdn-redfin.com/photo/example.jpg"
-
-        def fake_get(url, *args, **kwargs):
-            if "location-autocomplete" in url:
-                return FakeResponse(
-                    text='{"url":"/FL/Ocala/200-Cache-Rd-34471/home/123"}',
-                    content_type="application/json",
-                    content=b"{}",
-                )
-            if "redfin.com/FL/Ocala" in url:
-                return FakeResponse(
-                    text=f'<meta property="og:image" content="{listing_url}">',
-                    content_type="text/html",
-                    content=b"<html></html>",
-                )
-            if url == listing_url:
-                return FakeResponse(content=JPEG)
-            if "googleapis.com" in url:
-                raise AssertionError("Street View should not run when a listing photo exists")
-            raise RuntimeError(url)
-
-        photo = enrich_comp_photo({"address": self.address, "lat": 29.18, "lon": -82.14}, http_get=fake_get)
-        self.assertTrue(photo.startswith("/hw-static/comp-cache/"))
-        self.assertEqual(cached_photo_meta(self.address).get("source"), "listing")
-
-    def test_aerial_fallback_zooms_onto_the_lot_and_refreshes_when_street_view_is_configured(self):
+    def test_aerial_fallback_zooms_onto_the_lot(self):
         aerial_calls = []
 
         def aerial_only(url, *args, **kwargs):
@@ -232,26 +174,7 @@ class CompPhotoAndListingTests(unittest.TestCase):
         wide = aerial_url(29.18, -82.14, zoom=16)
         self.assertEqual(aerial_calls[0], tight)
         self.assertNotEqual(tight, wide)
-
-        os.environ["GOOGLE_MAPS_API_KEY"] = "maps-test-key"
-        street_calls = []
-
-        def street_after_aerial(url, *args, **kwargs):
-            street_calls.append(url)
-            if "streetview/metadata" in url:
-                return FakeResponse(payload={"status": "OK"}, content_type="application/json", content=b"{}")
-            if "/streetview?" in url:
-                return FakeResponse(content=JPEG)
-            raise RuntimeError("listing lookup blocked")
-
-        refreshed = enrich_comp_photo(
-            {"address": self.address, "lat": 29.18, "lon": -82.14, "photo_url": photo},
-            http_get=street_after_aerial,
-        )
-        self.assertEqual(refreshed, photo)
-        self.assertEqual(cached_photo_meta(self.address).get("source"), "streetview")
-        self.assertTrue(any("streetview/metadata" in url for url in street_calls))
-        self.assertFalse(any("World_Imagery" in url for url in street_calls))
+        self.assertFalse(any("googleapis.com" in url for url in aerial_calls))
 
     def test_dashboard_uses_view_listing_and_hides_unverified_sold_dates(self):
         os.environ["HOMEWORTH_ADMIN_TOKEN"] = ADMIN

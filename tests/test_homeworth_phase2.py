@@ -124,7 +124,7 @@ class Phase2Tests(unittest.TestCase):
         page = self.client.get(f"/d/{token}")
         self.assertEqual(page.status_code, 200)
         self.assertIn("$1,095,000", page.text)
-        self.assertIn("Recent sales near you", page.text)
+        self.assertIn("Nearby comps", page.text)
         self.assertEqual(self.client.get("/digest-demo").status_code, 200)
         self.assertEqual(self.client.get("/").status_code, 200)
 

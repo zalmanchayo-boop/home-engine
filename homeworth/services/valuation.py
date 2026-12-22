@@ -33,7 +33,7 @@ def valuation_provider(http_get=None):
 
 
 def _with_photo(comp: dict) -> dict:
-    from .photos import enrich_comp_photo
+    from .photos import apply_cached_listing_meta, enrich_comp_photo
 
     row = dict(comp)
     photo = enrich_comp_photo(row)
@@ -43,12 +43,16 @@ def _with_photo(comp: dict) -> dict:
     elif not (row.get("photo_src") or row.get("photo_url")):
         row["photo_url"] = ""
         row["photo_src"] = ""
+    row = apply_cached_listing_meta(row)
     row["listing_url"] = client_listing_url(row) or "#"
     if not row.get("source"):
         row["source"] = "RentCast"
     if row.get("neighborhood") in (None, ""):
         row["neighborhood"] = row.get("city") or ""
-    if not verified_sold_date(row.get("source") or "", row.get("sold_date") or "", row.get("sold_date_source") or ""):
+    status = str(row.get("listing_status") or "").strip().lower()
+    if status in {"for_sale", "for sale", "active", "new", "ready_to_build", "pending"}:
+        row["sold_date"] = ""
+    elif not verified_sold_date(row.get("source") or "", row.get("sold_date") or "", row.get("sold_date_source") or ""):
         row["sold_date"] = ""
     return row
 

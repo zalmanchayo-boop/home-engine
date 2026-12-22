@@ -15,12 +15,6 @@ COMP_COUNT = 6
 HttpGet = Callable[..., Any]
 
 
-def street_view_url(address: str, *, size: str = "640x420") -> str:
-    from ..services.photos import street_view_url as cached_street_view_url
-
-    return cached_street_view_url(address, size=size)
-
-
 def public_listing_url(address: str) -> str:
     slug = re.sub(r"[^A-Za-z0-9]+", "-", (address or "").strip()).strip("-")
     if not slug:
@@ -32,6 +26,10 @@ def client_listing_url(comp: dict) -> str:
     url = str(comp.get("listing_url") or "").strip()
     lowered = url.lower()
     if "zillow.com/" in lowered or ("redfin.com/" in lowered and "/home/" in lowered):
+        return url
+    if "realtor.com/" in lowered and (
+        "realestateandhomes-detail" in lowered or "/homedetails/" in lowered
+    ):
         return url
     return public_listing_url(str(comp.get("address") or ""))
 
