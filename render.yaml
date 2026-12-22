@@ -34,6 +34,8 @@ services:
         generateValue: true
       - key: HOMEWORTH_RENTCAST_MONTHLY_BUDGET
         value: "50"
+      - key: LO_INSTANT_ALERT_COOLDOWN_MINUTES
+        value: "15"
     disk:
       name: data
       mountPath: /var/data

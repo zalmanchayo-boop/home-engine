@@ -14,6 +14,8 @@ from .pages import document, esc
 from .seed import full_address, full_name
 from .services.digest import send_due_digests, send_monthly_digest
 from .services.homeowners import import_homeowners_csv, upsert_homeowner
+from .services.lo_alerts import preview_email, send_daily_recaps, send_weekly_recaps
+from .services.loan_officers import officer_for_homeowner
 from .store import (
     api_usage_summary,
     cache_snapshot,
@@ -21,6 +23,7 @@ from .store import (
     last_digest_send,
     list_export_events,
     list_homeowners,
+    list_loan_officers,
     mark_events_synced,
     month_key,
 )
@@ -123,6 +126,56 @@ def _admin_rows() -> list[dict[str, Any]]:
     return rows
 
 
+def _lo_options(selected_id=None) -> str:
+    options = []
+    for officer in list_loan_officers():
+        selected = " selected" if selected_id and int(selected_id) == int(officer["id"]) else ""
+        options.append(
+            f'<option value="{esc(officer["id"])}"{selected}>{esc(officer["name"])} · {esc(officer["email"])}</option>'
+        )
+    return "".join(options)
+
+
+def _lo_alerts_card() -> str:
+    officers = list_loan_officers()
+    rows = []
+    for officer in officers:
+        flags = []
+        if officer.get("instant_alerts_enabled"):
+            flags.append("Instant")
+        if officer.get("daily_recap_enabled"):
+            flags.append("Daily")
+        if officer.get("weekly_recap_enabled"):
+            flags.append("Weekly")
+        rows.append(
+            f"""<article class="card admin-card">
+  <p class="who">{esc(officer["name"])}</p>
+  <p class="fine">{esc(officer["email"])}</p>
+  <p class="fine">{esc(officer.get("phone") or "")} · NMLS #{esc(officer.get("nmls") or "")}</p>
+  <p class="fine">{esc(officer.get("company") or "")}</p>
+  <p class="fine">Alerts: {esc(", ".join(flags) or "Off")}</p>
+</article>"""
+        )
+    return f"""<section class="panel">
+    <h2>Loan Officer Alerts &amp; Recaps</h2>
+    <p class="fine">Instant emails go to the assigned loan officer. Daily and weekly recaps stay simple: who looked, and how many times they clicked.</p>
+    <div class="cards admin-cards">{''.join(rows) or '<p class="fine">No loan officers yet.</p>'}</div>
+    <div class="actions" style="margin:12px 0;">
+      <a class="btn secondary" href="/admin/homeworth/lo-email-preview/instant">Preview instant email</a>
+      <a class="btn secondary" href="/admin/homeworth/lo-email-preview/daily">Preview daily recap</a>
+      <a class="btn secondary" href="/admin/homeworth/lo-email-preview/weekly">Preview weekly recap</a>
+    </div>
+    <form class="admin-form" method="post" action="/admin/homeworth/lo-recaps/daily">
+      <label class="check-row"><input type="checkbox" name="dry_run" value="1" checked> Dry run daily recap</label>
+      <button class="btn" type="submit">Daily recap</button>
+    </form>
+    <form class="admin-form" method="post" action="/admin/homeworth/lo-recaps/weekly">
+      <label class="check-row"><input type="checkbox" name="dry_run" value="1" checked> Dry run weekly recap</label>
+      <button class="btn" type="submit">Weekly recap</button>
+    </form>
+  </section>"""
+
+
 def page_admin(message: str = "") -> str:
     usage = api_usage_summary()
     budget = rentcast_monthly_budget()
@@ -136,6 +189,7 @@ def page_admin(message: str = "") -> str:
             if row["last_sent"]
             else "Not sent"
         )
+        officer = officer_for_homeowner(homeowner)
         flags = row["score"]["events"]
         chips = []
         labels = (
@@ -155,6 +209,7 @@ def page_admin(message: str = "") -> str:
   <p class="who">{esc(full_name(homeowner))}</p>
   <p class="fine">{esc(homeowner["email"])}</p>
   <p class="fine">{esc(full_address(homeowner))}</p>
+  <p class="fine">Loan officer: <b>{esc(officer["name"])}</b></p>
   <p class="fine">Estimate: <b>{esc(value)}</b></p>
   <p class="fine">Last email: {esc(sent)}</p>
   <p class="fine">Engagement score: <b>{esc(row["score"]["score"])}</b></p>
@@ -165,6 +220,13 @@ def page_admin(message: str = "") -> str:
       <input type="hidden" name="homeowner_id" value="{esc(homeowner["id"])}">
       <label class="check-row"><input type="checkbox" name="dry_run" value="1" checked> Dry run</label>
       <button class="btn" type="submit">Send test email</button>
+    </form>
+    <form method="post" action="/admin/homeworth/assign-lo">
+      <input type="hidden" name="email" value="{esc(homeowner["email"])}">
+      <label>Assign loan officer
+        <select name="loan_officer_id">{_lo_options(homeowner.get("loan_officer_id"))}</select>
+      </label>
+      <button class="btn secondary" type="submit">Save assignment</button>
     </form>
   </div>
 </article>"""
@@ -190,6 +252,7 @@ def page_admin(message: str = "") -> str:
       <div><b>{esc(month_key())}</b><span>Month</span></div>
     </div>
   </section>
+  {_lo_alerts_card()}
   <section class="panel">
     <h2>Homeowners</h2>
     <div class="cards admin-cards">{''.join(cards) or '<p class="fine">No homeowners yet.</p>'}</div>
@@ -206,12 +269,17 @@ def page_admin(message: str = "") -> str:
       <label>Purchase price <input name="purchase_price" inputmode="decimal"></label>
       <label>Mortgage balance <input name="mortgage_balance" inputmode="decimal"></label>
       <label>Rate <input name="rate" inputmode="decimal" placeholder="6.5"></label>
+      <label>Phone <input name="phone"></label>
+      <label>Loan officer
+        <select name="loan_officer_id">{_lo_options()}</select>
+      </label>
+      <label>Or loan officer email <input type="email" name="loan_officer_email" placeholder="optional, creates if new"></label>
       <button class="btn" type="submit">Save homeowner</button>
     </form>
   </section>
   <section class="panel">
     <h2>Bulk CSV import</h2>
-    <p class="fine">Columns: name, email, address, city, state, zip, purchase_price, mortgage_balance, rate.</p>
+    <p class="fine">Columns: name, email, address, city, state, zip, purchase_price, mortgage_balance, rate, phone, loan_officer_id, loan_officer_email.</p>
     <form class="admin-form" method="post" action="/admin/homeworth/import" enctype="multipart/form-data">
       <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
       <button class="btn" type="submit">Import CSV</button>
@@ -309,6 +377,65 @@ async def admin_send_batch(request: Request, dry_run: str | None = Form(None)):
     return HTMLResponse(page_admin(msg))
 
 
+@router.post("/admin/homeworth/assign-lo")
+async def admin_assign_lo(request: Request):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    form = await request.form()
+    try:
+        saved = upsert_homeowner(
+            {
+                "email": form.get("email"),
+                "loan_officer_id": form.get("loan_officer_id"),
+                "loan_officer_email": form.get("loan_officer_email"),
+            }
+        )
+        officer = officer_for_homeowner(saved)
+        msg = f"Assigned {full_name(saved)} to {officer['name']}."
+    except Exception as exc:
+        msg = str(exc)
+    return HTMLResponse(page_admin(msg))
+
+
+@router.get("/admin/homeworth/lo-email-preview/{kind}", response_class=HTMLResponse)
+def admin_lo_email_preview(kind: str, request: Request):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    try:
+        preview = preview_email(kind)
+    except ValueError:
+        return HTMLResponse(page_admin("Unknown email preview."), status_code=404)
+    return HTMLResponse(preview["html"])
+
+
+@router.post("/admin/homeworth/lo-recaps/daily")
+async def admin_daily_recap(request: Request, dry_run: str | None = Form(None)):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    result = send_daily_recaps(dry_run=bool(dry_run))
+    msg = (
+        f"Daily recap {result['date']}: sent {result['sent']}, skipped {result['skipped']}, "
+        f"failed {result['failed']}."
+    )
+    return HTMLResponse(page_admin(msg))
+
+
+@router.post("/admin/homeworth/lo-recaps/weekly")
+async def admin_weekly_recap(request: Request, dry_run: str | None = Form(None)):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    result = send_weekly_recaps(dry_run=bool(dry_run))
+    msg = (
+        f"Weekly recap {result['week']}: sent {result['sent']}, skipped {result['skipped']}, "
+        f"failed {result['failed']}."
+    )
+    return HTMLResponse(page_admin(msg))
+
+
 def _require_api(request: Request):
     ok, denied = admin_allowed(request)
     if not ok:
@@ -376,6 +503,56 @@ async def api_mark_synced(request: Request):
         return JSONResponse({"error": "invalid_ids"}, status_code=400)
     updated = mark_events_synced(clean)
     return {"ok": True, "updated": updated}
+
+
+def _truthy(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@router.post("/api/homeworth/lo-recaps/daily")
+async def api_daily_recaps(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    loan_officer_id = body.get("loan_officer_id") or body.get("loanOfficerId")
+    try:
+        return send_daily_recaps(
+            dry_run=_truthy(body.get("dry_run") if "dry_run" in body else body.get("dryRun")),
+            day=body.get("date"),
+            loan_officer_id=int(loan_officer_id) if loan_officer_id not in (None, "") else None,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@router.post("/api/homeworth/lo-recaps/weekly")
+async def api_weekly_recaps(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    loan_officer_id = body.get("loan_officer_id") or body.get("loanOfficerId")
+    try:
+        return send_weekly_recaps(
+            dry_run=_truthy(body.get("dry_run") if "dry_run" in body else body.get("dryRun")),
+            week_ending=body.get("week_ending") or body.get("weekEnding"),
+            loan_officer_id=int(loan_officer_id) if loan_officer_id not in (None, "") else None,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
 
 @router.post("/api/homeworth/digests/send")

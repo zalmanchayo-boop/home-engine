@@ -14,6 +14,7 @@ from .fmt import money, rate
 from .pages import page_dashboard, page_email, page_hub, page_not_found
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
+from .services.lo_alerts import schedule_instant_alert
 from .services.valuation import comps_for_homeowner, valuation_provider
 from .store import (
     cache_snapshot,
@@ -212,6 +213,7 @@ def dashboard(token: str, src: str | None = None):
         event_type="dashboard_open",
         payload={"detail": "Opened from the monthly email" if src == "email" else "Direct open"},
     )
+    schedule_instant_alert(homeowner, "dashboard_open")
     return HTMLResponse(page_dashboard(report))
 
 
@@ -297,6 +299,7 @@ async def value_feedback(token: str, request: Request):
         intent=vote,
         payload={"detail": f"{vote} · {money(shown)}", "vote": vote, "value": shown},
     )
+    schedule_instant_alert(homeowner, "value_feedback", vote)
     return _public_report(report)
 
 
@@ -324,6 +327,7 @@ async def ui_event(token: str, request: Request):
         intent=intent,
         payload={"detail": detail},
     )
+    schedule_instant_alert(homeowner, event_type, intent)
     return {"ok": True, "eventType": event_type}
 
 
@@ -348,6 +352,7 @@ async def cta(token: str, request: Request):
         intent=intent,
         payload={"detail": INTENT_DETAIL.get(intent, intent)},
     )
+    schedule_instant_alert(homeowner, "cta_click", intent)
     message = cta_message(intent, homeowner["first_name"])
     return {"ok": True, "intent": intent, "message": message}
 

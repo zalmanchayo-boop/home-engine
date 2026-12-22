@@ -364,7 +364,8 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 }}
 .admin-form label {{ display: grid; gap: 4px; font-weight: 600; color: var(--navy); font-size: 14px; }}
 .admin-form input[type=text], .admin-form input[type=email], .admin-form input[type=password],
-.admin-form input[type=file], .admin-form input:not([type]) {{
+.admin-form input[type=file], .admin-form input:not([type]), .admin-form select,
+.admin-card select {{
   min-height: 44px; border: 1px solid var(--line-strong); border-radius: 12px;
   padding: 10px 12px; background: var(--card); width: 100%; max-width: 100%;
 }}

@@ -91,6 +91,7 @@ class Phase2Tests(unittest.TestCase):
         os.environ.pop("HOMEWORTH_DEV_ADMIN", None)
         os.environ["RESEND_API_KEY"] = "re_test_key"
         os.environ["HOMEWORTH_BASE_URL"] = "https://home-engine.onrender.com"
+        os.environ["HOMEWORTH_LO_ALERTS_DISABLED"] = "1"
         self.rentcast_calls = []
         self.resend_calls = []
 

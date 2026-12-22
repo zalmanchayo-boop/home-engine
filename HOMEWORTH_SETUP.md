@@ -14,6 +14,7 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `HOMEWORTH_ADMIN_TOKEN` | Bearer / query / cookie token for `/admin/homeworth` and `/api/homeworth/*`. |
 | `GOOGLE_MAPS_API_KEY` | Optional Street View photo fallback when a live comp has no listing photo. |
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
+| `LO_INSTANT_ALERT_COOLDOWN_MINUTES` | Minutes before the same homeowner can trigger another instant loan-officer email. Defaults to `15`. `ask_advisor` and `expert_opinion_requested` still send immediately. |
 
 Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when `HOMEWORTH_ADMIN_TOKEN` is unset.
 
@@ -33,3 +34,35 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 - Send: `POST /api/homeworth/digests/send` with `{"dry_run": true}` and optional `homeowner_id` or `month_key`
 
 Pass `Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN`.
+
+## Loan officer alerts and recaps
+
+Each homeowner is assigned a loan officer. Existing rows default to Zalman Chayo (`zchayo@mfmbankers.com`, NMLS `#1775411`). Assign with `loan_officer_id` or `loan_officer_email` on `/admin/homeworth`, CSV import, or `POST /api/homeworth/homeowners/upsert`.
+
+When a homeowner opens `/d/<token>` or takes a key action, HomeWorth emails that loan officer a short note. A 15-minute cooldown keeps one browsing session to one email. Asking the advisor or requesting an expert opinion still sends immediately.
+
+Preview the three loan-officer emails before turning Resend on:
+
+- `/admin/homeworth/lo-email-preview/instant`
+- `/admin/homeworth/lo-email-preview/daily`
+- `/admin/homeworth/lo-email-preview/weekly`
+
+### Schedule the recap emails
+
+Daily recap (skip if nobody looked that day), 6:00 PM America/New_York:
+
+```
+POST /api/homeworth/lo-recaps/daily
+Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN
+{"dry_run": false}
+```
+
+Weekly recap, Friday 5:00 PM ET or Monday 8:00 AM ET:
+
+```
+POST /api/homeworth/lo-recaps/weekly
+Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN
+{"dry_run": false}
+```
+
+On Render, add two Cron Jobs that `curl` those endpoints. A bot routine can hit the same URLs. Optional JSON fields: `date=YYYY-MM-DD` (daily), `week_ending=YYYY-MM-DD` (weekly), and `loan_officer_id`. Dry-run with `"dry_run": true` to preview without sending. Running the same day or ISO week twice does not double-send.
