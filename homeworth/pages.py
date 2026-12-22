@@ -755,7 +755,7 @@ def page_start(homeowner: dict | None = None) -> str:
   <section class="start-hero" id="step-home">
     <h1>See your home's value</h1>
     <button type="button" class="btn wide start-choice" data-step="manual">Enter loan details</button>
-    <button type="button" class="btn secondary wide start-choice" data-step="upload">Upload statement</button>
+    <button type="button" class="btn secondary wide start-choice" data-step="upload">Upload Mortgage statement</button>
   </section>
 
   <section class="start-card" id="step-manual" hidden>
@@ -784,7 +784,7 @@ def page_start(homeowner: dict | None = None) -> str:
   </section>
 
   <section class="start-card" id="step-upload" hidden>
-    <h1>Upload your statement</h1>
+    <h1>Upload your mortgage statement</h1>
     <form id="upload-form" class="start-form">
       <label class="upload-drop">PDF or photo
         <input id="statement-file" type="file" name="file" accept=".pdf,image/*" required>
