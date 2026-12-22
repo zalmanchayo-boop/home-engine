@@ -10,11 +10,24 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 
 import v1
 from .brand import BRAND, cta_message
+from .config import base_url
 from .fmt import money, rate
 from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
 from .services.address_suggest import suggest_addresses
+from .services.dashboard import (
+    ACTIONABLE_CHECKINS,
+    CHECKIN_INTENTS,
+    checkin_confirmation,
+    clean_note,
+    clean_topic,
+    decorate_report,
+    merge_request_assumptions,
+    normalize_upgrades,
+    persisted_assumptions,
+    topic_for_cta,
+)
 from .services.lo_alerts import schedule_instant_alert
 from .services.loan_officers import officer_for_homeowner
 from .services.market import zip_pulse
@@ -24,11 +37,17 @@ from .services.statement import parse_statement_bytes
 from .services.valuation import comps_for_homeowner, valuation_provider
 from .store import (
     cache_snapshot,
+    clear_value_tune,
     get_monthly_valuation,
+    latest_checkin,
     list_engagement,
     list_homeowners,
     log_engagement,
     month_key,
+    save_checkin,
+    save_homeowner_message,
+    save_pmi_pref,
+    save_value_tune,
 )
 from .theme import render_css
 
@@ -103,6 +122,8 @@ def _load(token: str, assumptions=None):
     )
     if valuation is None:
         return homeowner, None
+    if assumptions is None:
+        assumptions = persisted_assumptions(token)
     report = build_report(
         homeowner,
         valuation,
@@ -114,6 +135,12 @@ def _load(token: str, assumptions=None):
     report["comps"] = comps
     report["pulse"] = zip_pulse(homeowner, valuation, comps)
     report["binds"]["zipPulse"] = report["pulse"]["headline"]
+    decorate_report(homeowner, report)
+    report["binds"]["pmiHeadline"] = report["pmi_card"]["headline"]
+    report["binds"]["pmiCopy"] = report["pmi_card"]["copy"]
+    report["binds"]["tuneNote"] = (
+        "Using your tuned value" if report["tune"]["active"] else ""
+    )
     return homeowner, report
 
 
@@ -215,8 +242,11 @@ def email_preview(token: str, request: Request):
 
 
 @router.get("/start", response_class=HTMLResponse)
-def start_public():
-    return HTMLResponse(page_start())
+def start_public(request: Request):
+    ref = str(request.query_params.get("ref") or "").strip()
+    if ref and _known(ref) is None:
+        ref = ""
+    return HTMLResponse(page_start(ref=ref))
 
 
 @router.get("/claim/{token}", response_class=HTMLResponse)
@@ -367,7 +397,7 @@ async def scenario(token: str, request: Request):
         body = {}
     if not isinstance(body, dict):
         body = {}
-    assumptions = assumptions_from_body(body)
+    assumptions = merge_request_assumptions(token, body, assumptions_from_body(body))
     homeowner, report = _load(token, assumptions)
     if homeowner is None or report is None:
         return JSONResponse({"error": "not_found"}, status_code=404)
@@ -389,9 +419,11 @@ async def value_feedback(token: str, request: Request):
         body = {}
     if not isinstance(body, dict):
         body = {}
-    vote = str(body.get("vote") or body.get("valueVote") or "")
+    reset = bool(body.get("reset"))
+    vote = "spot_on" if reset else str(body.get("vote") or body.get("valueVote") or "")
     if vote not in VALUE_VOTES:
         return JSONResponse({"error": "unknown_vote"}, status_code=400)
+    upgrades = normalize_upgrades(body.get("upgrades"))
     assumptions = assumptions_from_body({**body, "valueVote": vote})
     if vote != "custom":
         assumptions.tuned_value = None
@@ -400,12 +432,42 @@ async def value_feedback(token: str, request: Request):
     if homeowner is None or report is None:
         return JSONResponse({"error": "not_found"}, status_code=404)
     shown = report["assumptions"]["tuned_value"]
+    if reset:
+        clear_value_tune(token)
+        homeowner, report = _load(token)
+        if homeowner is None or report is None:
+            return JSONResponse({"error": "not_found"}, status_code=404)
+        shown = report["assumptions"]["tuned_value"]
+        log_engagement(
+            token=token,
+            property_key=homeowner["property_key"],
+            event_type="tune_reset",
+            intent="spot_on",
+            payload={"detail": f"Reset to estimate · {money(shown)}", "vote": "spot_on", "value": shown},
+        )
+        return _public_report(report)
+    if vote == "spot_on":
+        clear_value_tune(token)
+    else:
+        save_value_tune(
+            token,
+            tuned_value=shown,
+            vote=vote,
+            upgrades=upgrades,
+        )
+    homeowner, report = _load(token, assumptions)
+    if homeowner is None or report is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    detail = f"{vote} · {money(shown)}"
+    labels = report["tune"].get("upgradeLabels") or []
+    if labels:
+        detail += " · " + ", ".join(labels)
     log_engagement(
         token=token,
         property_key=homeowner["property_key"],
         event_type="value_feedback",
         intent=vote,
-        payload={"detail": f"{vote} · {money(shown)}", "vote": vote, "value": shown},
+        payload={"detail": detail, "vote": vote, "value": shown, "upgrades": upgrades},
     )
     schedule_instant_alert(homeowner, "value_feedback", vote)
     return _public_report(report)
@@ -463,7 +525,142 @@ async def cta(token: str, request: Request):
     schedule_instant_alert(homeowner, "cta_click", intent)
     advisor = officer_for_homeowner(homeowner)
     message = cta_message(intent, homeowner["first_name"], advisor.get("first_name") or "Zalman")
-    return {"ok": True, "intent": intent, "message": message}
+    return {"ok": True, "intent": intent, "message": message, "topic": topic_for_cta(intent)}
+
+
+@router.post("/api/hw/{token}/pmi")
+async def pmi_pref(token: str, request: Request):
+    homeowner = _known(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    raw = body.get("paysPmi", body.get("pays_pmi"))
+    if raw in (True, 1, "1", "yes", "Yes", "true"):
+        pays = True
+    elif raw in (False, 0, "0", "no", "No", "false"):
+        pays = False
+    else:
+        return JSONResponse({"error": "invalid_pmi_pref"}, status_code=400)
+    save_pmi_pref(token, pays)
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="pmi_pref",
+        intent="yes" if pays else "no",
+        payload={"detail": "Pays PMI" if pays else "Does not pay PMI"},
+    )
+    homeowner, report = _load(token)
+    if report is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return {"ok": True, "paysPmi": pays, "pmiCard": report["pmi_card"]}
+
+
+@router.post("/api/hw/{token}/checkin")
+async def checkin(token: str, request: Request):
+    homeowner = _known(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    intent = str(body.get("intent") or "").strip()
+    if intent not in CHECKIN_INTENTS:
+        return JSONResponse({"error": "unknown_intent"}, status_code=400)
+    saved = save_checkin(token, intent)
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="checkin",
+        intent=intent,
+        payload={"detail": CHECKIN_INTENTS[intent]},
+    )
+    if intent in ACTIONABLE_CHECKINS:
+        schedule_instant_alert(homeowner, "checkin", intent)
+    return {
+        "ok": True,
+        "intent": intent,
+        "label": CHECKIN_INTENTS[intent],
+        "message": checkin_confirmation(intent),
+        "ts": saved["ts"],
+        "latest": latest_checkin(token),
+    }
+
+
+@router.post("/api/hw/{token}/message")
+async def homeowner_message(token: str, request: Request):
+    homeowner = _known(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    topic = clean_topic(body.get("topic"))
+    note = clean_note(body.get("note") or body.get("message"))
+    if not note:
+        return JSONResponse({"error": "note_required"}, status_code=400)
+    saved = save_homeowner_message(token, topic, note)
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="homeowner_message",
+        intent=topic,
+        payload={"detail": f"{topic} · {note[:120]}", "topic": topic, "note": note},
+    )
+    intent = str(body.get("intent") or "message_advisor")
+    if intent in INTENTS:
+        log_engagement(
+            token=token,
+            property_key=homeowner["property_key"],
+            event_type="cta_click",
+            intent=intent,
+            payload={"detail": topic},
+        )
+    dashboard_url = f"{base_url()}/d/{token}"
+    schedule_instant_alert(
+        homeowner,
+        "homeowner_message",
+        topic,
+        extra={
+            "note": note,
+            "topic": topic,
+            "dashboard_url": dashboard_url,
+        },
+    )
+    advisor = officer_for_homeowner(homeowner)
+    first = advisor.get("first_name") or "Zalman"
+    return {
+        "ok": True,
+        "id": saved["id"],
+        "topic": topic,
+        "message": f"Sent. {first} will follow up.",
+        "dashboardUrl": dashboard_url,
+    }
+
+
+@router.post("/api/hw/{token}/share")
+async def share_click(token: str):
+    homeowner = _known(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    share_url = f"{base_url()}/start?ref={token}"
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type="share_click",
+        payload={"detail": share_url},
+    )
+    return {"ok": True, "url": share_url}
 
 
 def _public_report(report: dict) -> dict:
@@ -479,4 +676,6 @@ def _public_report(report: dict) -> dict:
         "cashout": report["cashout"],
         "purchasing": report["purchasing"],
         "refiCards": report["refi_cards"],
+        "tune": report.get("tune") or {},
+        "pmiCard": report.get("pmi_card") or {},
     }

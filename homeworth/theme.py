@@ -14,6 +14,7 @@ def render_css() -> str:
   --sans:{fonts["sans_stack"]};
 }}
 * {{ box-sizing: border-box; }}
+[hidden] {{ display: none !important; }}
 [data-region-end] {{ display: none; }}
 html {{ -webkit-text-size-adjust: 100%; }}
 body {{
@@ -25,7 +26,7 @@ body {{
   line-height: 1.45;
 }}
 a {{ color: inherit; }}
-button, input {{ font: inherit; color: inherit; }}
+button, input, textarea {{ font: inherit; color: inherit; }}
 :focus-visible {{ outline: 2px solid var(--accent); outline-offset: 3px; }}
 h1, h2, .brand b, .yours, .num, .reward, .verdict, .flow b, .card .who,
 .hero-value, .advisor-name, .cash-amount, .tile b, .refi-card b, .digest-brand span {{
@@ -231,10 +232,36 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
   align-items: center; justify-content: center; cursor: pointer; text-decoration: none;
 }}
 
-.hero-card, .worth-card, .cash-card, .ask-card, .block {{
+.hero-card, .worth-card, .cash-card, .ask-card, .block, .pmi-card, .checkin-card, .share-card {{
   background: var(--card); border: 1px solid var(--line); border-radius: 24px;
   padding: 22px 18px 18px; margin: 0 0 14px; text-align: center;
 }}
+.pmi-card h2, .checkin-card p, .share-card p {{
+  font-family: var(--display); font-weight: 400; letter-spacing: -.03em; color: var(--navy);
+}}
+.pmi-card h2 {{ font-size: 28px; margin: 6px 0 10px; }}
+.pmi-card .fine, .share-card .fine {{ max-width: 36ch; margin: 8px auto 12px; }}
+.pmi-ask-label {{ margin-top: 8px; }}
+.pmi-toggle, .checkin-pills, .upgrade-pills {{ justify-content: center; }}
+.checkin-card p, .share-card p {{ margin: 0 0 12px; font-size: 28px; }}
+.checkin-pills .chip {{ min-height: 48px; }}
+.tune-note {{ margin: 4px 0 8px; }}
+.text-link {{
+  display: inline-block; margin: 8px 0 0; border: 0; background: transparent;
+  color: var(--accent); font-weight: 700; cursor: pointer; min-height: 44px;
+}}
+.upgrade-label {{ margin: 4px 0 0; }}
+.topic-pill {{
+  display: inline-flex; margin: 8px 0 12px; padding: 6px 12px; border-radius: 999px;
+  background: var(--gold-soft); color: var(--gold-ink); font-weight: 700; font-size: 13px;
+}}
+.message-label {{ display: grid; gap: 8px; text-align: left; font-weight: 700; color: var(--navy); }}
+.message-label textarea {{
+  width: 100%; min-height: 120px; border: 1px solid var(--line-strong); border-radius: 16px;
+  padding: 12px 14px; background: var(--paper); resize: vertical;
+}}
+.message-fallback {{ margin-top: 12px; }}
+.message-fallback a {{ color: var(--accent); font-weight: 700; text-decoration: none; }}
 .hero-kicker {{ margin: 0; color: var(--muted); font-size: 15px; }}
 .hero-value {{
   margin: 8px 0 6px; font-size: clamp(48px, 14vw, 68px); line-height: .95; color: var(--navy);

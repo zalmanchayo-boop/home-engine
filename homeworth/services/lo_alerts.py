@@ -39,7 +39,7 @@ from .loan_officers import first_name, officer_for_homeowner
 
 ET = ZoneInfo("America/New_York")
 _ALERT_LOCK = threading.Lock()
-BYPASS_COOLDOWN = {"ask_advisor", "expert_opinion_requested"}
+BYPASS_COOLDOWN = {"ask_advisor", "expert_opinion_requested", "homeowner_message", "checkin_actionable"}
 ALERT_ACTIONS = {
     "dashboard_open",
     "tune_value",
@@ -48,9 +48,13 @@ ALERT_ACTIONS = {
     "refi_tap",
     "cashout_tap",
     "purchasing_tap",
+    "homeowner_message",
+    "checkin_actionable",
 }
 ACTION_RANK = {
+    "homeowner_message": 70,
     "ask_advisor": 60,
+    "checkin_actionable": 55,
     "expert_opinion_requested": 50,
     "cashout_tap": 40,
     "refi_tap": 35,
@@ -66,6 +70,8 @@ ACTION_LABELS = {
     "refi_tap": "Tapped Refi",
     "cashout_tap": "Tapped Cash-Out",
     "purchasing_tap": "Looked at buying",
+    "homeowner_message": "Sent a note",
+    "checkin_actionable": "Shared what is on their mind",
 }
 HEADLINES = {
     "dashboard_open": "{name} is looking at the value of their home right now.",
@@ -75,6 +81,8 @@ HEADLINES = {
     "refi_tap": "{name} is looking at refinancing.",
     "cashout_tap": "{name} tapped Cash-Out on their home report.",
     "purchasing_tap": "{name} is looking at buying another home.",
+    "homeowner_message": "{name} sent you a note from their home report.",
+    "checkin_actionable": "{name} shared what is on their mind.",
 }
 SUBJECTS = {
     "dashboard_open": "{name} is looking at their home value",
@@ -84,12 +92,24 @@ SUBJECTS = {
     "refi_tap": "{name} tapped Refi on their home report",
     "cashout_tap": "{name} tapped Cash-Out on their home report",
     "purchasing_tap": "{name} looked at buying another home",
+    "homeowner_message": "{name} sent a HomeWorth note",
+    "checkin_actionable": "{name} checked in on their home report",
+}
+CHECKIN_ALERT_LABELS = {
+    "lower_payment": "Lower my payment",
+    "tap_equity": "Tap equity / HELOC",
+    "thinking_moving": "Thinking of moving",
+    "buy_another": "Buy another property",
 }
 
 
 def alert_action(event_type: str, intent: str | None = None) -> str | None:
     if event_type in {"dashboard_open", "email_preview_click"}:
         return "dashboard_open"
+    if event_type == "homeowner_message":
+        return "homeowner_message"
+    if event_type == "checkin" and intent and intent != "checking_in":
+        return "checkin_actionable"
     mapped = canonical_intent(event_type, intent)
     if mapped in ALERT_ACTIONS:
         return mapped
@@ -187,21 +207,42 @@ def _mail_shell(title: str, inner: str) -> str:
 </html>"""
 
 
+def _dashboard_url(homeowner: dict) -> str:
+    token = homeowner.get("token") or ""
+    return f"{base_url()}/d/{token}" if token else base_url()
+
+
 def render_instant_html(
     *,
     officer: dict,
     homeowner: dict,
     action: str,
     estimate: str | None = None,
+    extra: dict | None = None,
 ) -> str:
+    extra = extra or {}
     name = full_name(homeowner)
     headline = HEADLINES.get(action, HEADLINES["dashboard_open"]).format(name=name)
     tapped = ACTION_LABELS.get(action, "Checked value")
+    if action == "checkin_actionable":
+        tapped = CHECKIN_ALERT_LABELS.get(str(extra.get("intent") or ""), tapped)
     phone = homeowner.get("phone") or ""
     contact = homeowner.get("email") or ""
     if phone:
         contact = f"{contact} · {phone}" if contact else phone
     estimate = estimate if estimate is not None else _cached_estimate(homeowner)
+    topic = str(extra.get("topic") or "").strip()
+    note = str(extra.get("note") or "").strip()
+    dashboard_url = str(extra.get("dashboard_url") or _dashboard_url(homeowner))
+    extra_html = ""
+    if topic:
+        extra_html += f'<p style="margin:0 0 4px;font-size:14px;color:#465660;">Topic: <b style="color:#2d3a50;">{esc(topic)}</b></p>'
+    if note:
+        extra_html += (
+            f'<p style="margin:12px 0 4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#9f8451;font-weight:700;">Their note</p>'
+            f'<p style="margin:0 0 12px;font-size:16px;color:#2d3a50;">{esc(note)}</p>'
+        )
+    extra_html += f'<p style="margin:0 0 18px;font-size:14px;color:#465660;"><a href="{esc(dashboard_url)}" style="color:#055AC0;">{esc(dashboard_url)}</a></p>'
     inner = f"""
           <p style="margin:0 0 10px;font-size:15px;color:#465660;">Hey {esc(first_name(officer.get("name") or ""))} —</p>
           <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-weight:400;font-size:28px;line-height:1.15;color:#2d3a50;">{esc(headline)}</h1>
@@ -209,7 +250,8 @@ def render_instant_html(
           <p style="margin:0 0 4px;font-size:14px;color:#465660;">{esc(full_address(homeowner))}</p>
           <p style="margin:0 0 4px;font-size:14px;color:#465660;">Estimate: <b style="color:#2d3a50;">{esc(estimate)}</b></p>
           <p style="margin:0 0 4px;font-size:14px;color:#465660;">Tapped: <b style="color:#2d3a50;">{esc(tapped)}</b></p>
-          <p style="margin:0 0 18px;font-size:14px;color:#465660;">{esc(contact)}</p>
+          <p style="margin:0 0 4px;font-size:14px;color:#465660;">{esc(contact)}</p>
+          {extra_html}
           <a href="{esc(_admin_profile_url(homeowner))}" style="display:inline-block;background:#055AC0;color:#f9f7f1;text-decoration:none;font-weight:700;font-size:15px;padding:12px 18px;border-radius:999px;">Open profile</a>
     """
     return _mail_shell(SUBJECTS.get(action, SUBJECTS["dashboard_open"]).format(name=name), inner)
@@ -219,17 +261,27 @@ def instant_subject(homeowner: dict, action: str) -> str:
     return SUBJECTS.get(action, SUBJECTS["dashboard_open"]).format(name=full_name(homeowner))
 
 
-def instant_text(officer: dict, homeowner: dict, action: str) -> str:
+def instant_text(officer: dict, homeowner: dict, action: str, extra: dict | None = None) -> str:
+    extra = extra or {}
     name = full_name(homeowner)
     headline = HEADLINES.get(action, HEADLINES["dashboard_open"]).format(name=name)
-    return (
-        f"Hey {first_name(officer.get('name') or '')} — {headline}\n"
-        f"{full_address(homeowner)}\n"
-        f"Estimate: {_cached_estimate(homeowner)}\n"
-        f"Tapped: {ACTION_LABELS.get(action, 'Checked value')}\n"
-        f"{homeowner.get('email') or ''}\n"
-        f"{_admin_profile_url(homeowner)}"
-    )
+    tapped = ACTION_LABELS.get(action, "Checked value")
+    if action == "checkin_actionable":
+        tapped = CHECKIN_ALERT_LABELS.get(str(extra.get("intent") or ""), tapped)
+    lines = [
+        f"Hey {first_name(officer.get('name') or '')} — {headline}",
+        full_address(homeowner),
+        f"Estimate: {_cached_estimate(homeowner)}",
+        f"Tapped: {tapped}",
+        f"{homeowner.get('email') or ''}",
+    ]
+    if extra.get("topic"):
+        lines.append(f"Topic: {extra['topic']}")
+    if extra.get("note"):
+        lines.append(f"Note: {extra['note']}")
+    lines.append(str(extra.get("dashboard_url") or _dashboard_url(homeowner)))
+    lines.append(_admin_profile_url(homeowner))
+    return "\n".join(lines)
 
 
 def _activity_rows(loan_officer_id: int, start_ts: float, end_ts: float) -> list[dict[str, Any]]:
@@ -351,6 +403,7 @@ def maybe_send_instant_alert(
     *,
     http_post=None,
     force: bool = False,
+    extra: dict | None = None,
 ) -> dict[str, Any]:
     try:
         if lo_alerts_disabled() and not force:
@@ -385,9 +438,15 @@ def maybe_send_instant_alert(
                     )
                     return {"ok": True, "skipped": True, "reason": "cooldown", "action": action}
             stored = get_loan_officer(int(officer["id"])) or officer
+            payload = dict(extra or {})
+            if action == "checkin_actionable" and intent:
+                payload.setdefault("intent", intent)
+            if action == "homeowner_message" and intent and not payload.get("topic"):
+                payload["topic"] = intent
+            payload.setdefault("dashboard_url", _dashboard_url(record))
             subject = instant_subject(record, action)
-            html = render_instant_html(officer=stored, homeowner=record, action=action)
-            text = instant_text(stored, record, action)
+            html = render_instant_html(officer=stored, homeowner=record, action=action, extra=payload)
+            text = instant_text(stored, record, action, extra=payload)
             try:
                 sent = _send_or_preview(
                     officer=stored,
@@ -433,9 +492,14 @@ def maybe_send_instant_alert(
         return {"ok": False, "error": str(exc)}
 
 
-def schedule_instant_alert(homeowner: dict, event_type: str, intent: str | None = None) -> None:
+def schedule_instant_alert(
+    homeowner: dict,
+    event_type: str,
+    intent: str | None = None,
+    extra: dict | None = None,
+) -> None:
     def _run() -> None:
-        maybe_send_instant_alert(homeowner, event_type, intent)
+        maybe_send_instant_alert(homeowner, event_type, intent, extra=extra)
 
     try:
         if lo_alerts_sync():

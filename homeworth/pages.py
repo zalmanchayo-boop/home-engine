@@ -8,10 +8,12 @@ from datetime import datetime
 from urllib.parse import quote
 
 from .brand import BRAND
-from .config import google_maps_api_key
+from .config import base_url, google_maps_api_key
 from .fmt import money
 from .seed import full_address, full_name, get_homeowner, nearby_sales, sold_month_label
+from .services.dashboard import CHECKIN_INTENTS, UPGRADE_OPTIONS
 from .services.loan_officers import advisor_lines_for, officer_for_homeowner
+from .store import latest_checkin
 
 
 def comps_for_homeowner(homeowner: dict, *, allow_sample: bool = True) -> list[dict]:
@@ -500,6 +502,10 @@ def page_dashboard(report: dict) -> str:
         for item in (pulse.get("details") or [])
     )
     mailto = f'mailto:{advisor["email"]}?subject={quote("HomeWorth question")}'
+    tune = report.get("tune") or {}
+    pmi_card = report.get("pmi_card") or {}
+    checkin = latest_checkin(homeowner["token"])
+    share_url = f"{base_url()}/start?ref={homeowner['token']}"
     boot = json.dumps(
         {
             "token": homeowner["token"],
@@ -508,6 +514,11 @@ def page_dashboard(report: dict) -> str:
             "cashout": report["cashout"],
             "purchasing": report["purchasing"],
             "refiCards": report["refi_cards"],
+            "tune": tune,
+            "pmiCard": pmi_card,
+            "shareUrl": share_url,
+            "mailto": mailto,
+            "advisorFirst": advisor["first_name"],
             "state": {
                 "value": state["value"],
                 "valueMin": state["valueMin"],
@@ -517,6 +528,17 @@ def page_dashboard(report: dict) -> str:
             },
         }
     ).replace("<", "\\u003c")
+    upgrade_pills = "".join(
+        f'<button type="button" class="chip{" on" if key in (tune.get("upgrades") or []) else ""}" data-upgrade="{esc(key)}">{esc(label)}</button>'
+        for key, label in UPGRADE_OPTIONS
+    )
+    checkin_pills = "".join(
+        f'<button type="button" class="chip{" on" if checkin and checkin.get("intent") == key else ""}" data-checkin="{esc(key)}">{esc(label)}</button>'
+        for key, label in CHECKIN_INTENTS.items()
+    )
+    pmi_hidden = "" if pmi_card.get("visible") else " hidden"
+    reset_hidden = "" if tune.get("active") else " hidden"
+    tune_note = "Using your tuned value" if tune.get("active") else ""
     slides = report["cashout"]["slides"]
     first = slides[0]
     checks = "".join(f'<li><span class="check">✓</span><span>{esc(item)}</span></li>' for item in first["checks"])
@@ -542,7 +564,7 @@ def page_dashboard(report: dict) -> str:
     </div>
     <div class="advisor-actions">
       <a class="icon-btn" href="tel:{esc(advisor["phone_tel"])}" data-cta="call_advisor" aria-label="Call {esc(advisor["name"])}">{_icon_phone()}</a>
-      <a class="icon-btn" href="{esc(mailto)}" data-cta="message_advisor" aria-label="Message {esc(advisor["name"])}">{_icon_mail()}</a>
+      <button type="button" class="icon-btn" data-open-message="General" data-cta-intent="message_advisor" aria-label="Message {esc(advisor["name"])}">{_icon_mail()}</button>
     </div>
     <span data-region-end="advisor"></span>
   </section>
@@ -551,7 +573,9 @@ def page_dashboard(report: dict) -> str:
     <p class="hero-kicker">The estimated value of your home is</p>
     <p class="hero-value" data-k="value">{_slot(binds, "value")}</p>
     {f'<p class="gain-badge" data-k="gainBadge">{_slot(binds, "gainBadge")}</p>' if binds.get("gainBadge") else ""}
+    <p class="fine tune-note" id="tune-note"{' hidden' if not tune_note else ''}>{esc(tune_note)}</p>
     <button type="button" class="btn ghost" id="open-tune">Tune value</button>
+    <button type="button" class="text-link" id="reset-tune"{reset_hidden}>Reset to estimate</button>
     <div class="chart-wrap">
       <svg id="value-chart" viewBox="0 0 360 180" role="img" aria-label="Estimated value history"></svg>
       <div id="chart-tip" class="chart-tip" hidden></div>
@@ -599,15 +623,41 @@ def page_dashboard(report: dict) -> str:
     <p class="fine" data-k="cashLead">{_slot(binds, "cashLead")}</p>
     <div class="dots" id="cash-dots">{dots}</div>
     <ul class="cash-checks" id="cash-checks">{checks}</ul>
-    <button type="button" class="btn" data-cta="ask_cashout">Ask {esc(advisor["first_name"])} about this</button>
+    <button type="button" class="btn" data-open-message="HELOC" data-cta-intent="ask_cashout">Ask {esc(advisor["first_name"])} about this</button>
+  </section>
+
+  <section class="pmi-card" id="pmi-card"{pmi_hidden}>
+    <p class="eyebrow">Mortgage insurance</p>
+    <h2 id="pmi-headline">{esc(pmi_card.get("headline") or "PMI")}</h2>
+    <p class="fine" id="pmi-copy">{esc(pmi_card.get("copy") or "")}</p>
+    <div id="pmi-ask">
+      <p class="fine pmi-ask-label">Do you pay PMI?</p>
+      <div class="chips pmi-toggle">
+        <button type="button" class="chip{" on" if pmi_card.get("paysPmi") is True else ""}" data-pmi="yes">Yes</button>
+        <button type="button" class="chip{" on" if pmi_card.get("paysPmi") is False else ""}" data-pmi="no">No</button>
+      </div>
+    </div>
+    <button type="button" class="btn" data-open-message="PMI" data-cta-intent="drop_pmi">Ask {esc(advisor["first_name"])} about dropping PMI</button>
   </section>
 
   {_comp_strip(homeowner, report.get("comps"))}
 
+  <section class="checkin-card" id="checkin-card">
+    <p>What's on your mind?</p>
+    <div class="chips checkin-pills">{checkin_pills}</div>
+    <p id="checkin-status" class="status" hidden></p>
+  </section>
+
   <section class="ask-card">
     <p>Have questions?</p>
-    <button type="button" class="btn" data-cta="ask_question">What option is best?</button>
+    <button type="button" class="btn" data-open-message="General" data-cta-intent="ask_question">What option is best?</button>
     <p id="cta-status" class="status" hidden></p>
+  </section>
+
+  <section class="share-card">
+    <p>Know someone curious about their home value?</p>
+    <button type="button" class="btn secondary" id="share-homeworth">Share HomeWorth</button>
+    <p id="share-status" class="fine" hidden></p>
   </section>
 
   <footer class="legal digest-legal" data-region="compliance">
@@ -636,11 +686,14 @@ def page_dashboard(report: dict) -> str:
       <div><span class="eyebrow">Low range</span><b data-k="lowRange">{_slot(binds, "lowRange")}</b></div>
       <div><span class="eyebrow">High range</span><b data-k="highRange">{_slot(binds, "highRange")}</b></div>
     </div>
+    <p class="fine upgrade-label">Optional: any recent upgrades?</p>
+    <div class="chips upgrade-pills" id="upgrade-pills">{upgrade_pills}</div>
     <label class="expert">
       <input type="checkbox" id="expert-opinion">
       <span>Want an expert opinion? {esc(advisor["first_name"])} can review if <b id="expert-amount" data-k="value">{_slot(binds, "value")}</b> looks right for your area</span>
     </label>
     <button type="button" class="btn wide" id="use-tune" data-k="tuneUse">{_slot(binds, "tuneUse")}</button>
+    <button type="button" class="text-link" id="reset-tune-modal"{reset_hidden}>Reset to estimate</button>
   </div>
 </div>
 
@@ -672,6 +725,20 @@ def page_dashboard(report: dict) -> str:
     <p class="fine" id="detail-copy"></p>
     <button type="button" class="btn wide" id="detail-cta">Ask {esc(advisor["first_name"])} about this</button>
     <p id="detail-status" class="status" hidden></p>
+  </div>
+</div>
+
+<div class="modal" id="message-modal" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="message-title">
+    <button type="button" class="modal-close" data-close="message-modal" aria-label="Close">×</button>
+    <p class="hero-kicker" id="message-title">Ask {esc(advisor["first_name"])}</p>
+    <p class="topic-pill" id="message-topic">General</p>
+    <label class="message-label" for="message-note">A short note
+      <textarea id="message-note" maxlength="1000" rows="4" placeholder="What would you like to ask?"></textarea>
+    </label>
+    <button type="button" class="btn wide" id="send-message">Send</button>
+    <p class="fine message-fallback">Or <a href="tel:{esc(advisor["phone_tel"])}" data-cta="call_advisor">call {esc(advisor["phone_display"])}</a> · <a href="{esc(mailto)}">email {esc(advisor["first_name"])}</a></p>
+    <p id="message-status" class="status" hidden></p>
   </div>
 </div>
 
@@ -745,12 +812,13 @@ def page_intro_preview(homeowner: dict, touch_number: int, html: str) -> str:
     return document(f"{BRAND['product_name']} · intro touch {touch_number}", body)
 
 
-def page_start(homeowner: dict | None = None) -> str:
+def page_start(homeowner: dict | None = None, ref: str = "") -> str:
     advisor = officer_for_homeowner(homeowner)
     token = (homeowner or {}).get("token") or ""
     boot = json.dumps(
         {
             "token": token,
+            "ref": ref or "",
             "name": full_name(homeowner) if homeowner else "",
             "email": (homeowner or {}).get("email") or "",
             "address": (homeowner or {}).get("address") or "",
