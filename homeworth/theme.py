@@ -27,7 +27,8 @@ body {{
 a {{ color: inherit; }}
 button, input {{ font: inherit; color: inherit; }}
 :focus-visible {{ outline: 2px solid var(--accent); outline-offset: 3px; }}
-h1, h2, .brand b, .yours, .num, .reward, .verdict, .flow b, .card .who {{
+h1, h2, .brand b, .yours, .num, .reward, .verdict, .flow b, .card .who,
+.hero-value, .advisor-name, .cash-amount, .tile b, .refi-card b, .digest-brand span {{
   font-family: var(--display);
   font-weight: 400;
   font-style: normal;
@@ -138,7 +139,8 @@ h2 {{ font-size: 30px; line-height: 1.05; margin: 0; }}
 }}
 .tune {{ display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; }}
 input[type=range] {{ width: 100%; accent-color: var(--accent); }}
-.slider label {{ display: flex; justify-content: space-between; font-weight: 700; color: var(--navy); }}
+.slider {{ display: block; margin: 12px 0 6px; }}
+.slider label, label.slider {{ display: flex; justify-content: space-between; font-weight: 700; color: var(--navy); }}
 .slider output {{ font-variant-numeric: tabular-nums; }}
 
 .btn {{
@@ -148,8 +150,9 @@ input[type=range] {{ width: 100%; accent-color: var(--accent); }}
   min-height: 44px;
 }}
 .btn:hover {{ background: var(--accent-dark); color: var(--cream); }}
-.btn.secondary {{ background: var(--card); color: var(--navy); border: 1px solid var(--line-strong); }}
-.btn.secondary:hover {{ background: var(--paper-deep); }}
+.btn.secondary, .btn.ghost {{ background: var(--card); color: var(--navy); border: 1px solid var(--line-strong); }}
+.btn.secondary:hover, .btn.ghost:hover {{ background: var(--paper-deep); color: var(--navy); }}
+.btn.wide {{ width: 100%; margin-top: 14px; min-height: 52px; font-size: 17px; }}
 .actions {{ display: flex; flex-direction: column; gap: 8px; }}
 .status {{
   margin: 8px 0 0; padding: 12px 14px; border-radius: 14px;
@@ -193,10 +196,181 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 }}
 .nowrap {{ white-space: nowrap; }}
 
+.digest-shell {{ min-height: 100vh; background: var(--paper); }}
+.digest {{
+  width: min(430px, 100%);
+  margin: 0 auto;
+  padding: 18px 16px 48px;
+}}
+.digest-top {{ text-align: center; padding: 6px 8px 10px; }}
+.digest-brand {{
+  display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+  color: var(--navy); margin-bottom: 14px;
+}}
+.digest-brand span {{ font-size: 26px; }}
+.digest-address {{
+  margin: 0; font-family: var(--display); font-size: 28px; color: var(--navy); letter-spacing: -.03em;
+}}
+.digest-city {{ margin: 4px 0 0; color: var(--muted); font-size: 14px; }}
+
+.advisor-strip {{
+  display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 10px 12px; margin: 8px 0 14px;
+}}
+.advisor-avatar {{
+  width: 48px; height: 48px; border-radius: 999px; background: var(--navy); color: var(--gold);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--display); font-size: 24px;
+}}
+.advisor-name {{ margin: 2px 0 0; font-size: 22px; }}
+.advisor-actions {{ display: flex; gap: 8px; }}
+.icon-btn {{
+  width: 42px; height: 42px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--accent-soft); color: var(--accent); display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer; text-decoration: none;
+}}
+
+.hero-card, .worth-card, .cash-card, .ask-card, .block {{
+  background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+  padding: 22px 18px 18px; margin: 0 0 14px; text-align: center;
+}}
+.hero-kicker {{ margin: 0; color: var(--muted); font-size: 15px; }}
+.hero-value {{
+  margin: 8px 0 6px; font-size: clamp(48px, 14vw, 68px); line-height: .95; color: var(--navy);
+}}
+.gain-badge {{
+  display: inline-flex; margin: 4px 0 12px; padding: 6px 12px; border-radius: 999px;
+  background: var(--gold-soft); color: var(--gold-ink); font-weight: 700; font-size: 14px;
+}}
+.chart-wrap {{ position: relative; margin: 16px 0 8px; }}
+#value-chart {{ width: 100%; height: 180px; display: block; touch-action: none; }}
+.chart-hint {{ margin: 4px 0 0; color: var(--muted); font-size: 12px; }}
+.chart-tip {{
+  position: absolute; top: 8px; transform: translateX(-50%);
+  background: var(--navy); color: var(--paper); border-radius: 10px;
+  padding: 6px 8px; font-size: 12px; pointer-events: none; white-space: nowrap;
+}}
+.pulse {{
+  width: 100%; margin-top: 10px; border: 1px solid var(--gold); background: var(--gold-soft);
+  color: var(--navy); border-radius: 16px; padding: 12px 14px; font-weight: 700; cursor: pointer;
+}}
+.worth-note {{ max-width: 34ch; margin: 8px auto 14px; }}
+
+.block {{ text-align: left; }}
+.block h2 {{ font-size: 28px; margin-bottom: 14px; text-align: center; }}
+.tile-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
+.tile, .refi-card {{
+  background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px 12px; text-align: left; cursor: pointer; min-height: 128px;
+}}
+.tile-label {{ display: block; color: var(--muted); font-size: 13px; font-weight: 600; }}
+.tile b, .refi-card b {{ display: block; font-size: 32px; margin: 8px 0 6px; color: var(--gold-ink); }}
+.tile-more {{ color: var(--accent); font-size: 13px; font-weight: 700; }}
+.refi-row {{ display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }}
+.refi-card {{ min-height: 148px; padding: 12px 10px; }}
+.refi-card b {{ font-size: 22px; color: var(--navy); }}
+.refi-rate {{ display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }}
+.refi-card .tile-more {{ display: block; line-height: 1.25; }}
+
+.cash-nav {{ display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; align-items: center; }}
+.cash-arrow {{
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--paper-deep); color: var(--navy); font-size: 28px; cursor: pointer;
+}}
+.cash-amount {{ margin: 0; font-size: 52px; color: var(--gold-ink); }}
+.cash-title {{ margin: 4px 0; font-weight: 700; color: var(--navy); }}
+.dots {{ display: flex; justify-content: center; gap: 6px; margin: 12px 0; }}
+.dot {{
+  width: 8px; height: 8px; border-radius: 999px; border: 0; background: var(--line-strong); padding: 0; cursor: pointer;
+}}
+.dot.on {{ background: var(--navy); width: 16px; }}
+.cash-checks {{ list-style: none; padding: 0; margin: 0 0 14px; text-align: left; }}
+.cash-checks li {{ display: grid; grid-template-columns: 22px 1fr; gap: 8px; margin: 0 0 10px; color: var(--ink-soft); font-size: 14px; }}
+.check {{ color: var(--gold-ink); font-weight: 700; }}
+.comps {{ padding-bottom: 16px; }}
+.comp-row {{
+  display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 2px 2px 8px; -webkit-overflow-scrolling: touch;
+}}
+.comp-card {{
+  flex: 0 0 78%; scroll-snap-align: start; text-decoration: none; color: inherit;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+}}
+.comp-card img, .comp-fallback {{
+  display: block; width: 100%; height: 156px; object-fit: cover; background: var(--paper-deep);
+}}
+.comp-fallback {{
+  display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px;
+}}
+.comp-body {{ padding: 12px 12px 14px; }}
+.comp-body b {{
+  display: block; font-family: var(--display); font-size: 28px; color: var(--navy);
+  margin: 6px 0 2px; letter-spacing: -.03em;
+}}
+.comp-addr, .comp-body .fine, .comp-body .tile-more {{ display: block; }}
+.comp-body .tile-more {{ margin-top: 6px; }}
+.sold-pill {{
+  display: inline-flex; border-radius: 999px; padding: 3px 8px;
+  background: var(--gold-soft); color: var(--gold-ink); font-size: 11px; font-weight: 700;
+}}
+.ask-card p {{ margin: 0 0 10px; font-family: var(--display); font-size: 28px; color: var(--navy); }}
+.digest-legal {{ text-align: center; }}
+
+.modal {{
+  position: fixed; inset: 0; background: rgba(13,16,24,.46);
+  display: flex; align-items: flex-end; justify-content: center; z-index: 20; padding: 12px;
+}}
+.modal[hidden] {{ display: none; }}
+.modal-card {{
+  width: min(430px, 100%); background: var(--card); border-radius: 24px 24px 18px 18px;
+  padding: 22px 18px 20px; position: relative; max-height: calc(100vh - 24px); overflow: auto;
+  text-align: center;
+}}
+.modal-close {{
+  position: absolute; right: 12px; top: 10px; border: 0; background: transparent;
+  font-size: 28px; color: var(--muted); cursor: pointer;
+}}
+.ruler {{
+  position: relative; height: 92px; margin: 8px 0 12px; overflow: hidden;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 16px;
+  touch-action: none; cursor: grab;
+}}
+.ruler-track {{ position: absolute; top: 0; left: 50%; height: 100%; }}
+.ruler-tick {{
+  position: absolute; top: 18px; width: 1px; background: var(--line-strong); height: 18px;
+}}
+.ruler-tick.major {{ height: 32px; background: var(--navy); }}
+.ruler-tick span {{
+  position: absolute; top: 38px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; color: var(--muted); white-space: nowrap;
+}}
+.ruler-needle {{
+  position: absolute; left: 50%; top: 8px; width: 2px; height: 48px;
+  background: var(--accent); transform: translateX(-50%);
+}}
+.range-row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 12px; }}
+.range-row b {{ display: block; font-family: var(--display); font-size: 26px; color: var(--navy); }}
+.expert {{
+  display: grid; grid-template-columns: 22px 1fr; gap: 10px; text-align: left;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 12px;
+  font-size: 14px; color: var(--ink-soft);
+}}
+.calc-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 12px 0; }}
+.calc-grid b {{ display: block; font-family: var(--display); font-size: 24px; color: var(--navy); }}
+
 @media (max-width: 860px) {{
   .cards, .quad, .flow {{ grid-template-columns: 1fr; }}
   .flow .arrow {{ display: none; }}
   .rewards, .pair {{ grid-template-columns: 1fr; }}
+}}
+@media (max-width: 420px) {{
+  .refi-card b {{ font-size: 18px; }}
+  .tile b {{ font-size: 28px; }}
+}}
+@media (min-width: 720px) {{
+  .modal {{ align-items: center; }}
+  .modal-card {{ border-radius: 24px; }}
 }}
 @media (prefers-reduced-motion: reduce) {{
   .frame {{ transition: none; }}

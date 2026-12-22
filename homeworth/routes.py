@@ -20,13 +20,45 @@ from .theme import render_css
 router = APIRouter()
 TOKEN_RE = re.compile(r"^[a-z0-9-]{8,64}$")
 INTENTS = {item["intent"]: item["label"] for item in BRAND["ctas"]}
+INTENTS.update(
+    {
+        "call_advisor": "Call Zalman",
+        "message_advisor": "Message Zalman",
+        "expert_review": "Expert value review",
+        "ask_purchase": "Ask about buying",
+        "ask_invest": "Ask about investing",
+        "ask_rent_buy": "Ask about rent and buy",
+        "ask_sell": "Ask about selling",
+        "ask_refi": "Ask about this refinance",
+        "ask_cashout": "Ask about cash out",
+    }
+)
 INTENT_DETAIL = {
     "explore_heloc": "HELOC",
     "drop_pmi": "PMI",
     "check_refi": "Refinance",
     "ask_question": "Question",
+    "call_advisor": "Call",
+    "message_advisor": "Message",
+    "expert_review": "Expert value review",
+    "ask_purchase": "Purchase a new home",
+    "ask_invest": "Investment property",
+    "ask_rent_buy": "Rent and buy another",
+    "ask_sell": "Sell and pocket cash",
+    "ask_refi": "Refinance card",
+    "ask_cashout": "Cash out",
 }
 VALUE_VOTES = {"too_low", "spot_on", "too_high", "custom"}
+UI_EVENTS = {
+    "tune_open",
+    "expert_opinion",
+    "tile_tap",
+    "carousel_swipe",
+    "graph_scrub",
+    "calc_open",
+    "refi_tap",
+    "market_pulse",
+}
 STATIC_JS = {"dashboard.js", "hub.js"}
 
 
@@ -110,6 +142,18 @@ def homeworth_css():
     return Response(render_css(), media_type="text/css")
 
 
+@router.get("/hw-static/comps/{name}")
+def homeworth_comp_photo(name: str):
+    if not re.fullmatch(r"[a-z0-9._-]+\.jpg", name or ""):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "static" / "comps" / name
+    if not path.is_file():
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return Response(path.read_bytes(), media_type="image/jpeg")
+
+
 @router.get("/hw-static/{name}")
 def homeworth_js(name: str):
     if name not in STATIC_JS:
@@ -132,8 +176,9 @@ def email_preview(token: str, request: Request):
     homeowner = _known(token)
     if homeowner is None:
         return HTMLResponse(page_not_found(), status_code=404)
-    href = str(request.base_url).rstrip("/") + f"/d/{token}?src=email"
-    return HTMLResponse(page_email(homeowner, href, _month_label()))
+    base = str(request.base_url).rstrip("/")
+    href = base + f"/d/{token}?src=email"
+    return HTMLResponse(page_email(homeowner, href, _month_label(), asset_base=base))
 
 
 @router.get("/d/{token}", response_class=HTMLResponse)
@@ -244,6 +289,33 @@ async def value_feedback(token: str, request: Request):
     return _public_report(report)
 
 
+@router.post("/api/hw/{token}/event")
+async def ui_event(token: str, request: Request):
+    """Log dashboard interactions. Does not call the valuation provider."""
+    homeowner = _known(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    event_type = str(body.get("eventType") or body.get("event_type") or "")
+    if event_type not in UI_EVENTS:
+        return JSONResponse({"error": "unknown_event"}, status_code=400)
+    detail = str(body.get("detail") or event_type)[:180]
+    intent = str(body.get("intent") or "")[:64] or None
+    log_engagement(
+        token=token,
+        property_key=homeowner["property_key"],
+        event_type=event_type,
+        intent=intent,
+        payload={"detail": detail},
+    )
+    return {"ok": True, "eventType": event_type}
+
+
 @router.post("/api/hw/{token}/cta")
 async def cta(token: str, request: Request):
     homeowner = _known(token)
@@ -278,4 +350,8 @@ def _public_report(report: dict) -> dict:
         "state": report["state"],
         "figures": report["figures"],
         "assumptions": report["assumptions"],
+        "history": report["history"],
+        "cashout": report["cashout"],
+        "purchasing": report["purchasing"],
+        "refiCards": report["refi_cards"],
     }

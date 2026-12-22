@@ -21,6 +21,14 @@ EVENT_LABELS = {
     "scenario_change": "Scenario changed",
     "cta_click": "Advisor request",
     "value_feedback": "Value check",
+    "tune_open": "Tune value opened",
+    "expert_opinion": "Expert opinion requested",
+    "tile_tap": "Purchasing tile opened",
+    "carousel_swipe": "Cash-out idea viewed",
+    "graph_scrub": "Value graph scrubbed",
+    "calc_open": "Calculation opened",
+    "refi_tap": "Refi card opened",
+    "market_pulse": "ZIP market pulse opened",
 }
 
 
