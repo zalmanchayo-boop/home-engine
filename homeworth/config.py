@@ -17,7 +17,7 @@ def rentcast_configured() -> bool:
 
 
 def google_maps_api_key() -> str:
-    return env("GOOGLE_MAPS_API_KEY")
+    return env("GOOGLE_MAPS_API_KEY") or env("HOMEWORTH_GOOGLE_MAPS_API_KEY")
 
 
 def google_street_view_api_key() -> str:

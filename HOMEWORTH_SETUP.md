@@ -12,7 +12,7 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `HOMEWORTH_REPLY_TO` | Defaults to `zchayo@mfmbankers.com`. |
 | `HOMEWORTH_BASE_URL` | Defaults to `https://home-engine.onrender.com`. Used for absolute email links and photos. |
 | `HOMEWORTH_ADMIN_TOKEN` | Bearer / query / cookie token for `/admin/homeworth` and `/api/homeworth/*`. |
-| `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete in the browser. |
+| `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete on `/start`. `HOMEWORTH_GOOGLE_MAPS_API_KEY` is accepted as an alias. When unset, `/start` uses the free `/api/homeworth/address-suggest` US typeahead. |
 | `GOOGLE_STREET_VIEW_API_KEY` | Unused for HomeWorth comps. Comp photos come from Realtor.com MLS listing images, then a tight zoom-19 aerial of the lot. |
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
 | `HOMEWORTH_RENTCAST_MARKET_STATS` | Optional. Set to `1` to fetch RentCast ZIP market stats at most once per ZIP per 30 days. Off by default so a new homeowner still uses one AVM request. |

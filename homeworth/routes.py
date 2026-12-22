@@ -5,7 +5,7 @@ import re
 import time
 from datetime import date
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 import v1
@@ -14,6 +14,7 @@ from .fmt import money, rate
 from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
+from .services.address_suggest import suggest_addresses
 from .services.lo_alerts import schedule_instant_alert
 from .services.loan_officers import officer_for_homeowner
 from .services.market import zip_pulse
@@ -227,6 +228,21 @@ def start_invite(token: str):
     if homeowner.get("opted_in_at") and homeowner.get("address"):
         return RedirectResponse(f"/d/{token}", status_code=303)
     return HTMLResponse(page_start(homeowner))
+
+
+@router.get("/api/homeworth/address-suggest")
+def address_suggest(request: Request, q: str = Query("", max_length=120)):
+    client = ""
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if forwarded:
+        client = forwarded
+    elif request.client:
+        client = request.client.host or ""
+    try:
+        results = suggest_addresses(q, client_ip=client)
+    except Exception:
+        results = []
+    return {"ok": True, "results": results}
 
 
 @router.post("/api/hw/start/parse")
