@@ -5,16 +5,18 @@ import re
 import time
 from datetime import date
 
-from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 import v1
 from .brand import BRAND, cta_message
 from .fmt import money, rate
-from .pages import page_dashboard, page_email, page_hub, page_not_found
+from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
 from .services.lo_alerts import schedule_instant_alert
+from .services.optin import complete_optin
+from .services.statement import parse_statement_bytes
 from .services.valuation import comps_for_homeowner, valuation_provider
 from .store import (
     cache_snapshot,
@@ -68,7 +70,7 @@ UI_EVENTS = {
     "refi_tap",
     "market_pulse",
 }
-STATIC_JS = {"dashboard.js", "hub.js", "admin.js"}
+STATIC_JS = {"dashboard.js", "hub.js", "admin.js", "start.js"}
 
 
 def _provider():
@@ -165,6 +167,18 @@ def homeworth_comp_photo(name: str):
     return Response(path.read_bytes(), media_type="image/jpeg")
 
 
+@router.get("/hw-static/comp-cache/{name}")
+def homeworth_cached_comp_photo(name: str):
+    if not re.fullmatch(r"[a-f0-9]{24}\.jpg", name or ""):
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    from .services.photos import cache_dir
+
+    path = cache_dir() / name
+    if not path.is_file():
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return Response(path.read_bytes(), media_type="image/jpeg")
+
+
 @router.get("/hw-static/{name}")
 def homeworth_js(name: str):
     if name not in STATIC_JS:
@@ -193,8 +207,80 @@ def email_preview(token: str, request: Request):
     return HTMLResponse(page_email(homeowner, href, _month_label(), asset_base=base, sales=sales))
 
 
+@router.get("/start", response_class=HTMLResponse)
+def start_public():
+    return HTMLResponse(page_start())
+
+
+@router.get("/claim/{token}", response_class=HTMLResponse)
+@router.get("/start/{token}", response_class=HTMLResponse)
+def start_invite(token: str):
+    homeowner = _known(token)
+    if homeowner is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    if homeowner.get("opted_in_at") and homeowner.get("address"):
+        return RedirectResponse(f"/d/{token}", status_code=303)
+    return HTMLResponse(page_start(homeowner))
+
+
+@router.post("/api/hw/start/parse")
+async def start_parse(file: UploadFile = File(...), token: str | None = Form(None)):
+    raw = await file.read()
+    try:
+        parsed = parse_statement_bytes(
+            raw,
+            filename=file.filename or "",
+            content_type=file.content_type or "",
+        )
+    finally:
+        raw = b""
+    if token:
+        homeowner = _known(token)
+        if homeowner:
+            parsed.setdefault("email", homeowner.get("email"))
+            parsed.setdefault("name", f"{homeowner.get('first_name', '')} {homeowner.get('last_name', '')}".strip())
+    return parsed
+
+
+@router.post("/api/hw/start/complete")
+async def start_complete(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid_body"}, status_code=400)
+    token = str(body.get("token") or "").strip() or None
+    try:
+        saved = complete_optin(body, token=token)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    try:
+        get_monthly_valuation(
+            saved["property_key"],
+            saved.get("full_address") or "",
+            _provider(),
+        )
+    except Exception:
+        pass
+    schedule_instant_alert(saved, "dashboard_open")
+    return {
+        "ok": True,
+        "token": saved["token"],
+        "dashboard_path": f"/d/{saved['token']}",
+        "homeowner": {
+            "email": saved["email"],
+            "token": saved["token"],
+            "opted_in_at": saved.get("opted_in_at"),
+        },
+    }
+
+
 @router.get("/d/{token}", response_class=HTMLResponse)
 def dashboard(token: str, src: str | None = None):
+    homeowner = _known(token)
+    if homeowner is not None and not homeowner.get("opted_in_at") and homeowner.get("scenario") == "prospect":
+        return RedirectResponse(f"/start/{token}", status_code=303)
     homeowner, report = _load(token)
     if homeowner is None:
         return HTMLResponse(page_not_found(), status_code=404)

@@ -14,13 +14,16 @@ from .pages import document, esc
 from .seed import full_address, full_name
 from .services.digest import send_due_digests, send_monthly_digest
 from .services.homeowners import import_homeowners_csv, upsert_homeowner
+from .services.intro import preview_intro, send_intro_touch
 from .services.lo_alerts import preview_email, send_daily_recaps, send_weekly_recaps
 from .services.loan_officers import officer_for_homeowner
+from .services.optin import upsert_prospect
 from .store import (
     api_usage_summary,
     cache_snapshot,
     engagement_score,
     last_digest_send,
+    last_intro_touch,
     list_export_events,
     list_homeowners,
     list_loan_officers,
@@ -211,6 +214,8 @@ def page_admin(message: str = "") -> str:
   <p class="fine">{esc(full_address(homeowner))}</p>
   <p class="fine">Loan officer: <b>{esc(officer["name"])}</b></p>
   <p class="fine">Estimate: <b>{esc(value)}</b></p>
+  <p class="fine">Opt-in: <b>{esc("Yes" if homeowner.get("opted_in_at") else "Waiting")}</b> · Intro touch {esc(last_intro_touch(homeowner["id"]))}/5</p>
+  <p class="fine">Invite: <a href="/start/{esc(homeowner["token"])}">/start/{esc(homeowner["token"])}</a></p>
   <p class="fine">Last email: {esc(sent)}</p>
   <p class="fine">Engagement score: <b>{esc(row["score"]["score"])}</b></p>
   <div class="chips">{''.join(chips)}</div>
@@ -227,6 +232,11 @@ def page_admin(message: str = "") -> str:
         <select name="loan_officer_id">{_lo_options(homeowner.get("loan_officer_id"))}</select>
       </label>
       <button class="btn secondary" type="submit">Save assignment</button>
+    </form>
+    <form method="post" action="/admin/homeworth/intro-send">
+      <input type="hidden" name="homeowner_id" value="{esc(homeowner["id"])}">
+      <label class="check-row"><input type="checkbox" name="dry_run" value="1" checked> Dry run</label>
+      <button class="btn secondary" type="submit">Send next intro touch</button>
     </form>
   </div>
 </article>"""
@@ -267,8 +277,11 @@ def page_admin(message: str = "") -> str:
       <label>State <input name="state" maxlength="2" required></label>
       <label>ZIP <input name="zip" required></label>
       <label>Purchase price <input name="purchase_price" inputmode="decimal"></label>
+      <label>Purchase date <input name="purchase_date" placeholder="YYYY-MM-DD"></label>
       <label>Mortgage balance <input name="mortgage_balance" inputmode="decimal"></label>
       <label>Rate <input name="rate" inputmode="decimal" placeholder="6.5"></label>
+      <label>Monthly P&amp;I <input name="monthly_pi" inputmode="decimal"></label>
+      <label>Escrow monthly <input name="escrow_monthly" inputmode="decimal"></label>
       <label>Phone <input name="phone"></label>
       <label>Loan officer
         <select name="loan_officer_id">{_lo_options()}</select>
@@ -279,10 +292,37 @@ def page_admin(message: str = "") -> str:
   </section>
   <section class="panel">
     <h2>Bulk CSV import</h2>
-    <p class="fine">Columns: name, email, address, city, state, zip, purchase_price, mortgage_balance, rate, phone, loan_officer_id, loan_officer_email.</p>
+    <p class="fine">Columns: name, email, address, city, state, zip, purchase_price, mortgage_balance, rate, monthly_pi, escrow_monthly, phone, loan_officer_id, loan_officer_email.</p>
     <form class="admin-form" method="post" action="/admin/homeworth/import" enctype="multipart/form-data">
       <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
       <button class="btn" type="submit">Import CSV</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Intro opt-in sequence</h2>
+    <p class="fine">Add a contact, then send touch 1–5. Sending stops after they opt in. Public link: <a href="/start">/start</a></p>
+    <div class="actions" style="margin:12px 0;">
+      <a class="btn secondary" href="/admin/homeworth/intro-email-preview/1">Preview touch 1</a>
+      <a class="btn secondary" href="/admin/homeworth/intro-email-preview/2">Preview touch 2</a>
+      <a class="btn secondary" href="/admin/homeworth/intro-email-preview/3">Preview touch 3</a>
+      <a class="btn secondary" href="/admin/homeworth/intro-email-preview/4">Preview touch 4</a>
+      <a class="btn secondary" href="/admin/homeworth/intro-email-preview/5">Preview touch 5</a>
+    </div>
+    <form class="admin-form" method="post" action="/admin/homeworth/prospects">
+      <label>Name <input name="name" required></label>
+      <label>Email <input type="email" name="email" required></label>
+      <label>Address <input name="address" placeholder="optional"></label>
+      <label>City <input name="city"></label>
+      <label>State <input name="state" maxlength="2"></label>
+      <label>ZIP <input name="zip"></label>
+      <label>Loan officer
+        <select name="loan_officer_id">{_lo_options()}</select>
+      </label>
+      <button class="btn" type="submit">Add contact</button>
+    </form>
+    <form class="admin-form" method="post" action="/admin/homeworth/prospects/import" enctype="multipart/form-data">
+      <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
+      <button class="btn" type="submit">Import contacts</button>
     </form>
   </section>
   <section class="panel">
@@ -396,6 +436,95 @@ async def admin_assign_lo(request: Request):
     except Exception as exc:
         msg = str(exc)
     return HTMLResponse(page_admin(msg))
+
+
+def _preview_homeowner() -> dict[str, Any]:
+    rows = list_homeowners()
+    if rows:
+        waiting = next((row for row in rows if not row.get("opted_in_at")), None)
+        return waiting or rows[0]
+    return {
+        "id": 0,
+        "token": "preview-homeowner",
+        "first_name": "Alex",
+        "last_name": "Homeowner",
+        "email": "alex.homeowner@example.com",
+        "address": "",
+        "city": "",
+        "state": "",
+        "zip": "",
+        "loan_officer_id": None,
+    }
+
+
+@router.post("/admin/homeworth/prospects")
+async def admin_add_prospect(request: Request):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    form = await request.form()
+    try:
+        saved = upsert_prospect({key: form.get(key) for key in form.keys()})
+        msg = f"Saved {full_name(saved)}. Invite: /start/{saved['token']}"
+    except Exception as exc:
+        msg = str(exc)
+    return HTMLResponse(page_admin(msg))
+
+
+@router.post("/admin/homeworth/prospects/import")
+async def admin_import_prospects(request: Request, file: UploadFile = File(...)):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    import csv
+    import io
+
+    raw = (await file.read()).decode("utf-8", errors="replace")
+    reader = csv.DictReader(io.StringIO(raw))
+    imported = 0
+    errors = 0
+    for row in reader:
+        cleaned = {(key or "").strip().lower().replace(" ", "_"): (value or "").strip() for key, value in row.items()}
+        try:
+            upsert_prospect(cleaned)
+            imported += 1
+        except Exception:
+            errors += 1
+    msg = f"Imported {imported} contacts."
+    if errors:
+        msg += f" {errors} rows failed."
+    return HTMLResponse(page_admin(msg))
+
+
+@router.post("/admin/homeworth/intro-send")
+async def admin_intro_send(request: Request, homeowner_id: int = Form(...), dry_run: str | None = Form(None)):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    result = send_intro_touch(homeowner_id, dry_run=bool(dry_run))
+    if result.get("skipped"):
+        msg = f"Intro send skipped: {result.get('reason')}."
+    elif result.get("ok") and dry_run:
+        msg = f"Dry run ready for touch {result.get('touch_number')}."
+    elif result.get("ok"):
+        msg = f"Sent touch {result.get('touch_number')} to {result.get('email')}."
+    else:
+        msg = result.get("error") or "Send failed."
+    return HTMLResponse(page_admin(msg))
+
+
+@router.get("/admin/homeworth/intro-email-preview/{touch}", response_class=HTMLResponse)
+def admin_intro_email_preview(touch: int, request: Request):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    try:
+        preview = preview_intro(_preview_homeowner(), int(touch))
+    except ValueError:
+        return HTMLResponse(page_admin("Unknown intro email preview."), status_code=404)
+    from .pages import page_intro_preview
+
+    return HTMLResponse(page_intro_preview(_preview_homeowner(), int(touch), preview["html"]))
 
 
 @router.get("/admin/homeworth/lo-email-preview/{kind}", response_class=HTMLResponse)
@@ -553,6 +682,87 @@ async def api_weekly_recaps(request: Request):
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@router.post("/api/homeworth/intro/contacts")
+async def api_intro_contacts(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if isinstance(body, dict) and body.get("csv"):
+        import csv
+        import io
+
+        reader = csv.DictReader(io.StringIO(str(body.get("csv"))))
+        created = []
+        errors = []
+        for index, row in enumerate(reader, start=2):
+            cleaned = {(key or "").strip().lower().replace(" ", "_"): (value or "").strip() for key, value in row.items()}
+            try:
+                saved = upsert_prospect(cleaned)
+                created.append({"email": saved["email"], "token": saved["token"], "start_path": saved["start_path"]})
+            except Exception as exc:
+                errors.append({"row": index, "error": str(exc)})
+        return {"ok": not errors, "imported": len(created), "contacts": created, "errors": errors}
+    contacts = body.get("contacts") if isinstance(body, dict) else None
+    if isinstance(contacts, list):
+        created = []
+        errors = []
+        for item in contacts:
+            try:
+                saved = upsert_prospect(item if isinstance(item, dict) else {})
+                created.append({"email": saved["email"], "token": saved["token"], "start_path": f"/start/{saved['token']}"})
+            except Exception as exc:
+                errors.append({"error": str(exc)})
+        return {"ok": not errors, "imported": len(created), "contacts": created, "errors": errors}
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid_body"}, status_code=400)
+    try:
+        saved = upsert_prospect(body)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {
+        "ok": True,
+        "homeowner": saved,
+        "start_path": f"/start/{saved['token']}",
+        "start_url": f"{base_url()}/start/{saved['token']}",
+    }
+
+
+@router.post("/api/homeworth/intro/send")
+async def api_intro_send(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    homeowner_id = body.get("homeowner_id") or body.get("homeownerId")
+    if not homeowner_id:
+        email = str(body.get("email") or "").strip()
+        from .store import get_homeowner_by_email
+
+        found = get_homeowner_by_email(email) if email else None
+        homeowner_id = found["id"] if found else None
+    if not homeowner_id:
+        return JSONResponse({"error": "homeowner_id_required"}, status_code=400)
+    touch = body.get("touch_number") or body.get("touch")
+    try:
+        touch_number = int(touch) if touch not in (None, "") else None
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "invalid_touch"}, status_code=400)
+    return send_intro_touch(
+        int(homeowner_id),
+        touch_number=touch_number,
+        dry_run=_truthy(body.get("dry_run") if "dry_run" in body else body.get("dryRun")),
+    )
 
 
 @router.post("/api/homeworth/digests/send")

@@ -51,6 +51,14 @@ def send_monthly_digest(
     homeowner = get_homeowner_by_id(int(homeowner_id))
     if homeowner is None:
         return {"ok": False, "error": "not_found"}
+    if not homeowner.get("opted_in_at"):
+        return {
+            "ok": True,
+            "skipped": True,
+            "reason": "not_opted_in",
+            "homeowner_id": homeowner["id"],
+            "token": homeowner["token"],
+        }
     ym = year_month or month_key()
     existing = last_digest_send(homeowner["token"], ym)
     if existing and not dry_run and not force:

@@ -12,6 +12,7 @@ if not os.environ.get("DATA_DIR"):
     os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="homeworth-lo-alerts-")
 os.environ.pop("PROPERTY_DATA_API_KEY", None)
 os.environ.pop("RENTCAST_API_KEY", None)
+os.environ["HOMEWORTH_PHOTO_LOOKUP"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

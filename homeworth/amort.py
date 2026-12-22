@@ -100,3 +100,31 @@ def project_payoff(
 ) -> dict:
     """Months and interest left if ``extra_monthly`` is added to the contractual payment."""
     return walk_balance(balance, annual_rate_pct, contractual_payment, max_months, extra_monthly)
+
+
+def monthly_interest(balance: float, annual_rate_pct: float) -> float:
+    return round(float(balance) * float(annual_rate_pct) / 100.0 / 12.0, 2)
+
+
+def remaining_term_months(
+    balance: float,
+    annual_rate_pct: float,
+    monthly_pi: float,
+    max_months: int = 600,
+) -> int | None:
+    """Remaining amortization months from current balance, rate, and contractual P&I.
+
+    Returns ``None`` when the payment does not cover monthly interest.
+    """
+    balance = float(balance or 0)
+    payment = float(monthly_pi or 0)
+    if balance <= 0 or payment <= 0:
+        return None
+    interest = monthly_interest(balance, annual_rate_pct)
+    if payment <= interest + 0.005:
+        return None
+    walked = project_payoff(balance, annual_rate_pct, payment, 0.0, max_months)
+    months = int(walked["months"] or 0)
+    if months <= 0 or walked["balance"] > 1:
+        return None
+    return months

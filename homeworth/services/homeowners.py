@@ -5,6 +5,7 @@ import csv
 import io
 import re
 import secrets
+import time
 from datetime import date
 from typing import Any
 
@@ -75,28 +76,57 @@ def normalize_homeowner(payload: dict, existing: dict | None = None) -> dict[str
         None,
     )
     rate = _as_float(payload.get("rate") or payload.get("mortgage_rate"), None)
+    monthly_pi = _as_float(
+        payload.get("monthly_pi", payload.get("monthlyPi", payload.get("pi"))),
+        None,
+    )
+    remaining_months = payload.get("remaining_months", payload.get("remainingMonths"))
+    try:
+        remaining_months = int(remaining_months) if remaining_months not in (None, "") else None
+    except (TypeError, ValueError):
+        remaining_months = None
+    escrow_monthly = _as_float(
+        payload.get("escrow_monthly", payload.get("escrowMonthly", payload.get("escrow"))),
+        None,
+    )
     today = date.today()
-    purchase_date = str(payload.get("purchase_date") or (existing or {}).get("purchase_date") or "")
+    purchase_date = str(payload.get("purchase_date") or payload.get("purchaseDate") or (existing or {}).get("purchase_date") or "").strip()
+    if purchase_price is None:
+        existing_price = (existing or {}).get("purchase_price")
+        purchase_price = float(existing_price) if existing_price not in (None, "") else None
     if not purchase_date:
-        purchase_date = f"{today.year - 5:04d}-{today.month:02d}-01"
-    first_payment = str(payload.get("first_payment") or (existing or {}).get("first_payment") or "")
-    if not first_payment:
+        purchase_date = None
+    first_payment = str(payload.get("first_payment") or payload.get("firstPayment") or (existing or {}).get("first_payment") or "").strip()
+    if not first_payment and purchase_date:
         year, month, _day = purchase_date.split("-")
         first_payment = f"{year}-{month}-01"
+    if not first_payment:
+        first_payment = None
 
-    if purchase_price is None:
-        purchase_price = float((existing or {}).get("purchase_price") or 0)
     if rate is None:
         rate = float((existing or {}).get("rate") or 6.5)
-    loan_amount = _as_float(payload.get("loan_amount"), None)
+    if monthly_pi is None:
+        monthly_pi = (existing or {}).get("monthly_pi")
+    if remaining_months is None:
+        remaining_months = (existing or {}).get("remaining_months")
+    if escrow_monthly is None:
+        escrow_monthly = (existing or {}).get("escrow_monthly")
+    loan_amount = _as_float(payload.get("loan_amount", payload.get("loanAmount")), None)
     if loan_amount is None:
-        if mortgage_balance:
+        if (existing or {}).get("loan_amount"):
+            loan_amount = float(existing["loan_amount"])
+        elif mortgage_balance:
             loan_amount = mortgage_balance
-            first_payment = f"{today.year:04d}-{today.month:02d}-01"
         elif purchase_price:
             loan_amount = round(purchase_price * 0.8, 2)
         else:
-            loan_amount = float((existing or {}).get("loan_amount") or 0)
+            loan_amount = 0.0
+    if mortgage_balance is None:
+        mortgage_balance = (existing or {}).get("mortgage_balance")
+    if remaining_months is None and monthly_pi and mortgage_balance and rate:
+        from ..amort import remaining_term_months
+
+        remaining_months = remaining_term_months(float(mortgage_balance), float(rate), float(monthly_pi))
 
     token = str(payload.get("token") or (existing or {}).get("token") or _slug_token(first, last))
     property_key = str(
@@ -118,13 +148,17 @@ def normalize_homeowner(payload: dict, existing: dict | None = None) -> dict[str
         "beds": _as_float(payload.get("beds"), (existing or {}).get("beds") or 3),
         "baths": _as_float(payload.get("baths"), (existing or {}).get("baths") or 2),
         "sqft": int(_as_float(payload.get("sqft"), (existing or {}).get("sqft") or 1500) or 1500),
-        "purchase_price": purchase_price or 0,
+        "purchase_price": purchase_price,
         "purchase_date": purchase_date,
         "loan_amount": loan_amount or 0,
         "mortgage_balance": mortgage_balance,
         "rate": rate,
         "term_years": int(payload.get("term_years") or (existing or {}).get("term_years") or 30),
         "first_payment": first_payment,
+        "monthly_pi": monthly_pi,
+        "remaining_months": remaining_months,
+        "escrow_monthly": escrow_monthly,
+        "opted_in_at": payload.get("opted_in_at", (existing or {}).get("opted_in_at")),
         "credit": payload.get("credit") or (existing or {}).get("credit"),
         "scenario": scenario,
         "scenario_title": (existing or {}).get("scenario_title") or "Homeowner report",
@@ -181,9 +215,12 @@ def upsert_homeowner(payload: dict) -> dict[str, Any]:
         record["city"] = existing["city"]
         record["state"] = existing["state"]
         record["zip"] = existing["zip"]
+    if record.get("opted_in_at") in (None, "") and record.get("scenario") != "prospect":
+        record["opted_in_at"] = (existing or {}).get("opted_in_at") or time.time()
     saved = save_homeowner(record)
     saved["dashboard_path"] = f"/d/{saved['token']}"
     saved["full_address"] = full_address(saved)
+    saved["start_path"] = f"/start/{saved['token']}"
     return saved
 
 

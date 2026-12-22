@@ -8,7 +8,7 @@ from datetime import date, datetime
 from pmi import pmi_info
 
 import v1
-from .amort import add_months, loan_pi, payments_made, project_payoff, walk_balance
+from .amort import add_months, loan_pi, monthly_interest, payments_made, project_payoff, remaining_term_months, walk_balance
 from .fmt import compact_money, money, percent, rate
 from .seed import full_address, full_name
 
@@ -66,16 +66,66 @@ def build_report(
 ) -> dict:
     assumptions = assumptions or Assumptions()
     as_of = as_of or date.today()
-    first_payment = _parse_date(homeowner["first_payment"])
-    term_years = int(homeowner["term_years"])
+    first_payment = _parse_date(homeowner.get("first_payment"))
+    purchase_date = _parse_date(homeowner.get("purchase_date"))
+    purchase_price = _optional_float(homeowner.get("purchase_price"))
+    term_years = int(homeowner.get("term_years") or 30)
     term_months = term_years * 12
-    made = payments_made(first_payment, as_of, term_months)
-    note_rate = float(homeowner["rate"])
-    original = float(homeowner["loan_amount"])
-    contractual = loan_pi(original, note_rate, term_years, homeowner.get("credit"))
+    note_rate = float(homeowner.get("rate") or 6.5)
+    original = float(homeowner.get("loan_amount") or 0)
+    stored_balance = _optional_float(homeowner.get("mortgage_balance"))
+    stored_pi = _optional_float(homeowner.get("monthly_pi"))
+    stored_remaining = homeowner.get("remaining_months")
+    try:
+        stored_remaining = int(stored_remaining) if stored_remaining not in (None, "") else None
+    except (TypeError, ValueError):
+        stored_remaining = None
 
-    history = walk_balance(original, note_rate, contractual, made)
+    made = payments_made(first_payment, as_of, term_months) if first_payment else 0
+    contractual = loan_pi(original, note_rate, term_years, homeowner.get("credit")) if original > 0 else 0.0
+    history = walk_balance(original, note_rate, contractual, made) if original > 0 and contractual > 0 else {
+        "balance": original,
+        "interest_paid": 0.0,
+        "months": 0,
+        "principal_paid": 0.0,
+    }
     balance = history["balance"]
+    remaining_override = None
+
+    if stored_pi and stored_pi > 0:
+        current = stored_balance if stored_balance and stored_balance > 0 else (balance or original)
+        if current > 0 and stored_pi > monthly_interest(current, note_rate):
+            derived = remaining_term_months(current, note_rate, stored_pi)
+            if derived:
+                contractual = stored_pi
+                balance = current
+                remaining_override = derived
+                if original <= 0:
+                    original = current
+                history = {
+                    "balance": balance,
+                    "interest_paid": 0.0,
+                    "months": made,
+                    "principal_paid": round(max(original - balance, 0.0), 2) if original else 0.0,
+                }
+    elif stored_balance and stored_balance > 0:
+        balance = stored_balance
+        if original <= 0:
+            original = stored_balance
+        if contractual <= 0 and original > 0:
+            contractual = loan_pi(original, note_rate, term_years, homeowner.get("credit"))
+        history = {
+            "balance": balance,
+            "interest_paid": history.get("interest_paid") or 0.0,
+            "months": made,
+            "principal_paid": round(max(original - balance, 0.0), 2) if original else 0.0,
+        }
+        if stored_remaining and stored_remaining > 0:
+            remaining_override = stored_remaining
+
+    if remaining_override is None and stored_remaining and stored_remaining > 0 and stored_pi:
+        remaining_override = stored_remaining
+
     base_value = float(valuation.value)
     value = _resolve_value(base_value, assumptions)
     equity = round(value - balance, 2)
@@ -89,6 +139,9 @@ def build_report(
     baseline = project_payoff(balance, note_rate, contractual, 0)
     with_extra = project_payoff(balance, note_rate, contractual, assumptions.extra_monthly)
     payoff = _payoff_block(as_of, assumptions.extra_monthly, baseline, with_extra, history, original)
+    remaining_months = remaining_override if remaining_override else max(term_months - made, 0)
+    if remaining_override:
+        remaining_months = int(baseline["months"] or remaining_override)
 
     heloc = _heloc_block(
         value=value,
@@ -107,7 +160,7 @@ def build_report(
         compare=compare,
         market_rate=market_rate,
         market_source=market_source,
-        remaining_months=max(term_months - made, 0),
+        remaining_months=remaining_months,
         interest_remaining=baseline["interest_paid"],
     )
     tradeup = _tradeup_block(
@@ -118,8 +171,8 @@ def build_report(
         down_pct=assumptions.down_pct,
     )
     value_history = _value_history(
-        purchase_price=float(homeowner["purchase_price"]),
-        purchase_date=_parse_date(homeowner["purchase_date"]),
+        purchase_price=purchase_price,
+        purchase_date=purchase_date,
         current_value=value,
         as_of=as_of,
     )
@@ -138,7 +191,7 @@ def build_report(
         note_rate=note_rate,
         contractual=contractual,
         compare=compare,
-        remaining_months=max(term_months - made, 0),
+        remaining_months=remaining_months,
         heloc_available=cashout["available"],
         pmi=refi["pmi"],
         credit=homeowner.get("credit"),
@@ -170,9 +223,12 @@ def build_report(
             "id": homeowner.get("id"),
             "note_rate": note_rate,
             "loan_amount": original,
-            "purchase_price": float(homeowner["purchase_price"]),
-            "purchase_date": homeowner["purchase_date"],
-            "first_payment": homeowner["first_payment"],
+            "purchase_price": purchase_price,
+            "purchase_date": homeowner.get("purchase_date"),
+            "first_payment": homeowner.get("first_payment"),
+            "monthly_pi": contractual,
+            "remaining_months": remaining_months,
+            "escrow_monthly": homeowner.get("escrow_monthly"),
         },
         "month": f"{as_of.year:04d}-{as_of.month:02d}",
         "month_label": as_of.strftime("%B %Y"),
@@ -235,9 +291,9 @@ def build_report(
         "valueStep": 5000 if base_value < 1_500_000 else 10000,
         "valueLow": float(valuation.value_low),
         "valueHigh": float(valuation.value_high),
-        "gainPct": round(((value - float(homeowner["purchase_price"])) / float(homeowner["purchase_price"])) * 100, 1)
-        if homeowner["purchase_price"]
-        else 0,
+        "gainPct": round(((value - purchase_price) / purchase_price) * 100, 1)
+        if purchase_price
+        else None,
     }
     report["figures"] = {
         "value": value,
@@ -366,7 +422,13 @@ def _refi_block(
     new_interest = project_payoff(balance, compare, new_pi_30, 0, 360)["interest_paid"] if balance > 0 else 0.0
 
     current_pmi = pmi_info(balance, value, credit)
-    original_pmi = pmi_info(float(homeowner["loan_amount"]), float(homeowner["purchase_price"]), credit)
+    purchase_price = _optional_float(homeowner.get("purchase_price")) or 0.0
+    original_loan = float(homeowner.get("loan_amount") or 0)
+    original_pmi = pmi_info(original_loan, purchase_price, credit) if purchase_price > 0 else {
+        "pmiMonthly": 0.0,
+        "pmiRatePct": 0.0,
+        "pmiBucket": current_pmi.get("pmiBucket") if isinstance(current_pmi, dict) else None,
+    }
     ltv = (balance / value) if value else 0.0
     removable = ltv <= 0.80 + 1e-9
     pmi_note = _pmi_note(ltv, removable, current_pmi, original_pmi)
@@ -395,7 +457,7 @@ def _refi_block(
             "removable": removable,
             "current_monthly": round(float(current_pmi["pmiMonthly"]), 2),
             "current_rate_pct": float(current_pmi["pmiRatePct"]),
-            "original_ltv": float(homeowner["loan_amount"]) / float(homeowner["purchase_price"]),
+            "original_ltv": (original_loan / purchase_price) if purchase_price else 0.0,
             "original_monthly": round(float(original_pmi["pmiMonthly"]), 2),
             "original_rate_pct": float(original_pmi["pmiRatePct"]),
             "bucket": current_pmi["pmiBucket"],
@@ -531,7 +593,7 @@ def _binds(report: dict) -> dict[str, str]:
         "equity": money(loan["equity"]),
         "ltv": percent(loan["ltv"]),
         "equityPct": percent(equity_pct, 0),
-        "rateTerm": f"{rate(report['homeowner']['note_rate'])} · {report['homeowner']['first_payment'][:4]} start",
+        "rateTerm": _rate_term_label(report),
         "principalPaid": money(payoff["principal_paid"]),
         "interestPaid": money(payoff["interest_paid"]),
         "payoffMonths": f"{payoff['months']} months",
@@ -584,7 +646,7 @@ def _binds(report: dict) -> dict[str, str]:
         "keepRate": f"Keep your {rate(report['homeowner']['note_rate'])} rate",
         "helocAvail": money(heloc["draw_max"]),
         "gainBadge": _gain_badge(report),
-        "purchaseYear": report["homeowner"]["purchase_date"][:4],
+        "purchaseYear": str(report["homeowner"].get("purchase_date") or "")[:4],
         "zipPulse": _zip_pulse(report["homeowner"]["zip"]),
         "zipCode": report["homeowner"]["zip"],
         "buyHome": compact_money(report["purchasing"]["buy_home"]),
@@ -616,20 +678,34 @@ def _binds(report: dict) -> dict[str, str]:
         "principalShare": percent(payoff["principal_share"], 0),
         "paymentsMade": str(report["loan"]["payments_made"]),
         "originalLoan": money(report["homeowner"]["loan_amount"]),
-        "purchasePrice": money(report["homeowner"]["purchase_price"]),
+        "purchasePrice": money(report["homeowner"]["purchase_price"]) if report["homeowner"].get("purchase_price") else "—",
+        "monthlyPi": money(report["loan"]["monthly_pi"]),
     }
 
 
 def _gain_badge(report: dict) -> str:
-    purchase = float(report["homeowner"]["purchase_price"] or 0)
+    purchase = _optional_float(report["homeowner"].get("purchase_price")) or 0
     value = float(report["valuation"]["value"] or 0)
-    year = str(report["homeowner"]["purchase_date"])[:4]
+    year = str(report["homeowner"].get("purchase_date") or "")[:4]
     if purchase <= 0:
-        return f"Since purchased in {year}"
+        return ""
     pct = round(((value - purchase) / purchase) * 100)
     arrow = "▲" if pct >= 0 else "▼"
     sign = "+" if pct >= 0 else ""
-    return f"{arrow} {sign}{pct}% since purchased in {year}"
+    if year:
+        return f"{arrow} {sign}{pct}% since purchased in {year}"
+    return f"{arrow} {sign}{pct}% since purchase"
+
+
+def _rate_term_label(report: dict) -> str:
+    note = rate(report["homeowner"]["note_rate"])
+    remaining = report["homeowner"].get("remaining_months") or report["payoff"].get("baseline_months")
+    first = str(report["homeowner"].get("first_payment") or "")
+    if report["homeowner"].get("monthly_pi") and remaining:
+        return f"{note} · {int(remaining)} months left"
+    if first:
+        return f"{note} · {first[:4]} start"
+    return note
 
 
 def _zip_pulse(zip_code: str) -> str:
@@ -641,8 +717,25 @@ def _zip_pulse(zip_code: str) -> str:
     return pulses.get(str(zip_code), f"{zip_code} is holding steady")
 
 
-def _value_history(*, purchase_price: float, purchase_date: date, current_value: float, as_of: date) -> list[dict]:
+def _value_history(*, purchase_price: float | None, purchase_date: date | None, current_value: float, as_of: date) -> list[dict]:
     """Illustrative path from purchase price to the current estimate. Not a live AVM series."""
+    if not purchase_price or purchase_price <= 0 or purchase_date is None:
+        months = 12
+        start = add_months(as_of.replace(day=1), -months)
+        points = []
+        for index in range(months + 1):
+            stamp = add_months(start, index)
+            t = index / months
+            value = current_value * (0.97 + 0.03 * t)
+            points.append(
+                {
+                    "t": f"{stamp.year:04d}-{stamp.month:02d}",
+                    "label": stamp.strftime("%b %Y"),
+                    "value": round(value),
+                }
+            )
+        points[-1]["value"] = round(current_value)
+        return points
     months = (as_of.year - purchase_date.year) * 12 + (as_of.month - purchase_date.month)
     months = max(months, 2)
     span = current_value - purchase_price
@@ -931,8 +1024,22 @@ def _signed_monthly(delta: float) -> str:
     return "About the same"
 
 
-def _parse_date(value: str) -> date:
-    return datetime.strptime(value, "%Y-%m-%d").date()
+def _parse_date(value) -> date | None:
+    if not value:
+        return None
+    try:
+        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+
+
+def _optional_float(value) -> float | None:
+    if value in (None, ""):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _as_float(value, default: float) -> float:

@@ -299,9 +299,15 @@ def nearby_sales(zip_code: str, homeowner: dict | None = None) -> list[dict]:
 
 
 def sold_month_label(iso_date: str) -> str:
-    year, month, _day = iso_date.split("-")
+    text = str(iso_date or "").strip()
+    if len(text) < 7 or "-" not in text:
+        return ""
+    year, month, *_rest = text.split("-")
     names = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-    return f"{names[int(month) - 1]} {year}"
+    try:
+        return f"{names[int(month) - 1]} {year}"
+    except (TypeError, ValueError, IndexError):
+        return ""
 
 
 def full_address(homeowner: dict) -> str:

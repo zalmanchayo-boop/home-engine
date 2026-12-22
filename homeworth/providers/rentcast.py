@@ -57,7 +57,9 @@ def normalize_comp(raw: dict, *, fallback_date: str = "") -> dict:
     if city_bits[2]:
         city = f"{city} {city_bits[2]}".strip()
     sold_date = (
-        _iso_date(raw.get("removedDate"))
+        _iso_date(raw.get("lastSaleDate"))
+        or _iso_date(raw.get("soldDate"))
+        or _iso_date(raw.get("removedDate"))
         or _iso_date(raw.get("lastSeenDate"))
         or _iso_date(raw.get("listedDate"))
         or _iso_date(raw.get("sold_date"))
@@ -95,9 +97,8 @@ def parse_avm(payload: dict, *, property_key: str, address: str) -> Optional[Pro
     high = payload.get("priceRangeHigh", payload.get("valueRangeHigh", value))
     subject = payload.get("subjectProperty") or {}
     formatted = subject.get("formattedAddress") or address
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     comps = [
-        normalize_comp(item, fallback_date=today)
+        normalize_comp(item)
         for item in (payload.get("comparables") or [])
         if isinstance(item, dict)
     ]

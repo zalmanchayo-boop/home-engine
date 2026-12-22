@@ -218,11 +218,42 @@ def init_db(path: str | Path) -> None:
         _ensure_column(con, "hw_engagement", "synced_at", "REAL")
         _ensure_column(con, "hw_homeowners", "loan_officer_id", "INTEGER")
         _ensure_column(con, "hw_homeowners", "phone", "TEXT")
+        _ensure_column(con, "hw_homeowners", "monthly_pi", "REAL")
+        _ensure_column(con, "hw_homeowners", "remaining_months", "INTEGER")
+        _ensure_column(con, "hw_homeowners", "escrow_monthly", "REAL")
+        _ensure_column(con, "hw_homeowners", "opted_in_at", "REAL")
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS intro_sends (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                homeowner_id INTEGER NOT NULL,
+                token TEXT NOT NULL,
+                email TEXT,
+                touch_number INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                dry_run INTEGER NOT NULL DEFAULT 0,
+                provider_id TEXT,
+                detail TEXT,
+                ts REAL NOT NULL
+            )
+            """
+        )
+        con.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_intro_sends_live
+            ON intro_sends(homeowner_id, touch_number)
+            WHERE dry_run = 0 AND status = 'sent'
+            """
+        )
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_intro_sends_homeowner ON intro_sends(homeowner_id, touch_number, ts DESC)"
+        )
         con.commit()
     finally:
         con.close()
     _seed_default_loan_officer()
     _assign_default_loan_officer()
+    _backfill_opted_in()
     _seed_homeowners()
 
 
@@ -302,6 +333,26 @@ def save_comps(property_key: str, year_month: str, comps: list[dict]) -> None:
                     comp.get("lat"),
                     comp.get("lon"),
                 ),
+            )
+        con.commit()
+    finally:
+        con.close()
+
+
+def update_cached_comp_photos(property_key: str, comps: list[dict], *, when: date | datetime | None = None) -> None:
+    ym = month_key(when)
+    con = _connect()
+    try:
+        for idx, comp in enumerate(comps):
+            photo = comp.get("photo_url") or comp.get("photo_src") or ""
+            if not photo:
+                continue
+            con.execute(
+                """
+                UPDATE hw_comps SET photo_url = ?
+                WHERE property_key = ? AND year_month = ? AND idx = ?
+                """,
+                (photo, property_key, ym, idx),
             )
         con.commit()
     finally:
@@ -742,13 +793,17 @@ def _homeowner_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "beds": row["beds"] if row["beds"] is not None else 3,
         "baths": row["baths"] if row["baths"] is not None else 2,
         "sqft": row["sqft"] if row["sqft"] is not None else 1500,
-        "purchase_price": float(row["purchase_price"] or 0),
-        "purchase_date": row["purchase_date"],
+        "purchase_price": float(row["purchase_price"]) if row["purchase_price"] not in (None, "") else None,
+        "purchase_date": row["purchase_date"] or None,
         "loan_amount": float(row["loan_amount"] or 0),
         "mortgage_balance": float(row["mortgage_balance"] or 0) if row["mortgage_balance"] is not None else None,
         "rate": float(row["rate"] or 6.5),
         "term_years": int(row["term_years"] or 30),
         "first_payment": row["first_payment"],
+        "monthly_pi": float(row["monthly_pi"]) if "monthly_pi" in row.keys() and row["monthly_pi"] not in (None, "") else None,
+        "remaining_months": int(row["remaining_months"]) if "remaining_months" in row.keys() and row["remaining_months"] not in (None, "") else None,
+        "escrow_monthly": float(row["escrow_monthly"]) if "escrow_monthly" in row.keys() and row["escrow_monthly"] not in (None, "") else None,
+        "opted_in_at": float(row["opted_in_at"]) if "opted_in_at" in row.keys() and row["opted_in_at"] not in (None, "") else None,
         "credit": row["credit"],
         "scenario": row["scenario"] or "imported",
         "scenario_title": row["scenario_title"] or "Homeowner report",
@@ -881,6 +936,10 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
             record.get("bigin_contact_id"),
             record.get("loan_officer_id") or default_loan_officer_id(),
             record.get("phone") or None,
+            record.get("monthly_pi"),
+            record.get("remaining_months"),
+            record.get("escrow_monthly"),
+            record.get("opted_in_at"),
             1,
             now,
         )
@@ -893,7 +952,8 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
                     sqft=?, purchase_price=?, purchase_date=?, loan_amount=?,
                     mortgage_balance=?, rate=?, term_years=?, first_payment=?, credit=?,
                     scenario=?, scenario_title=?, dashboard_lead=?, lat=?, lon=?,
-                    bigin_contact_id=?, loan_officer_id=?, phone=?, active=?, updated_at=?
+                    bigin_contact_id=?, loan_officer_id=?, phone=?, monthly_pi=?,
+                    remaining_months=?, escrow_monthly=?, opted_in_at=?, active=?, updated_at=?
                 WHERE id=?
                 """,
                 (*fields, existing["id"]),
@@ -907,8 +967,9 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
                     neighborhood, beds, baths, sqft, purchase_price, purchase_date, loan_amount,
                     mortgage_balance, rate, term_years, first_payment, credit, scenario,
                     scenario_title, dashboard_lead, lat, lon, bigin_contact_id, loan_officer_id,
-                    phone, active, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    phone, monthly_pi, remaining_months, escrow_monthly, opted_in_at,
+                    active, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (*fields, now),
             )
@@ -1253,6 +1314,92 @@ def last_instant_alert(loan_officer_id: int, homeowner_id: int) -> dict[str, Any
     }
 
 
+def _backfill_opted_in() -> None:
+    """Existing homeowners with a dashboard already count as opted in."""
+    con = _connect()
+    try:
+        con.execute(
+            """
+            UPDATE hw_homeowners
+            SET opted_in_at = COALESCE(opted_in_at, created_at, ?)
+            WHERE opted_in_at IS NULL
+              AND COALESCE(scenario, '') != 'prospect'
+            """,
+            (time.time(),),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def intro_touch_sent(homeowner_id: int, touch_number: int) -> bool:
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT id FROM intro_sends
+            WHERE homeowner_id = ? AND touch_number = ? AND dry_run = 0 AND status = 'sent'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (int(homeowner_id), int(touch_number)),
+        ).fetchone()
+    finally:
+        con.close()
+    return row is not None
+
+
+def last_intro_touch(homeowner_id: int) -> int:
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT MAX(touch_number) AS n FROM intro_sends
+            WHERE homeowner_id = ? AND dry_run = 0 AND status = 'sent'
+            """,
+            (int(homeowner_id),),
+        ).fetchone()
+    finally:
+        con.close()
+    return int(row["n"] or 0) if row else 0
+
+
+def record_intro_send(
+    *,
+    homeowner_id: int,
+    token: str,
+    email: str,
+    touch_number: int,
+    status: str,
+    dry_run: bool,
+    provider_id: str | None = None,
+    detail: str | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO intro_sends (
+                homeowner_id, token, email, touch_number, status, dry_run, provider_id, detail, ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                int(homeowner_id),
+                token,
+                email,
+                int(touch_number),
+                status,
+                1 if dry_run else 0,
+                provider_id,
+                detail,
+                time.time(),
+            ),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
 def recap_already_sent(loan_officer_id: int, kind: str, period_key: str) -> bool:
     con = _connect()
     try:
@@ -1280,6 +1427,7 @@ def _seed_homeowners() -> None:
             continue
         record = dict(homeowner)
         record.setdefault("loan_officer_id", officer_id)
+        record.setdefault("opted_in_at", time.time())
         save_homeowner(record)
 
 
@@ -1294,7 +1442,10 @@ def reset_tables() -> None:
         con.execute("DELETE FROM api_usage_log")
         con.execute("DELETE FROM digest_sends")
         con.execute("DELETE FROM lo_notification_log")
-        con.execute("DELETE FROM hw_homeowners WHERE scenario = 'imported' OR scenario IS NULL")
+        con.execute("DELETE FROM intro_sends")
+        con.execute(
+            "DELETE FROM hw_homeowners WHERE scenario IN ('imported', 'prospect', 'optin') OR scenario IS NULL"
+        )
         default_email = DEFAULT_LOAN_OFFICER["email"]
         con.execute("DELETE FROM loan_officers WHERE lower(email) != lower(?)", (default_email,))
         con.execute(
