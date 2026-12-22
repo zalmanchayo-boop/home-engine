@@ -161,9 +161,10 @@ def officer_for_homeowner(homeowner: dict | None) -> dict[str, Any]:
     brand = BRAND["advisor"]
     lender = BRAND["lender"]
     name = repair_display_name((officer or {}).get("name") or brand["name"])
-    phone = (officer.get("phone") if officer else None) or (brand["phone_display"] if not officer else "")
+    phone = str((officer.get("phone") if officer else None) or "").strip() or brand["phone_display"]
     nmls = (officer.get("nmls") if officer else None) or brand["nmls"]
     company = (officer.get("company") if officer else None) or lender["legal_name"]
+    email = str((officer or {}).get("email") or "").strip() or "zchayo@mfmbankers.com"
     return {
         "id": (officer or {}).get("id"),
         "name": name,
@@ -171,8 +172,8 @@ def officer_for_homeowner(homeowner: dict | None) -> dict[str, Any]:
         "role": brand["role"],
         "nmls": nmls,
         "phone_display": phone,
-        "phone_tel": phone_tel(phone) or (brand["phone_tel"] if not officer else ""),
-        "email": (officer or {}).get("email") or "",
+        "phone_tel": phone_tel(phone) or brand["phone_tel"],
+        "email": email,
         "company": company,
         "company_nmls": lender["nmls"],
         "equal_housing": lender["equal_housing"],

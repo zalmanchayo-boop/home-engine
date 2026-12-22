@@ -5,6 +5,8 @@ import html
 import json
 from datetime import datetime
 
+from urllib.parse import quote
+
 from .brand import BRAND
 from .fmt import money
 from .seed import full_address, full_name, get_homeowner, nearby_sales, sold_month_label
@@ -81,18 +83,16 @@ def document(title: str, body: str, *, scripts: tuple[str, ...] = ()) -> str:
 </html>"""
 
 
-def _header(*, eyebrow: str, active: str | None = None) -> str:
+def _header(*, eyebrow: str, active: str | None = None, brand_href: str = "/digest-demo", show_demo_nav: bool = True) -> str:
     name = BRAND["product_name"]
     tagline = BRAND["tagline"]
-    links = [
-        ("/digest-demo", "Demo hub", "hub"),
-    ]
+    links = [("/digest-demo", "Demo hub", "hub")] if show_demo_nav else []
     nav = "".join(
         f'<a href="{esc(href)}"{" aria-current=page" if key == active else ""}>{esc(label)}</a>'
         for href, label, key in links
     )
     return f"""<header class="top" data-region="brand">
-  <a class="brand" href="/digest-demo">
+  <a class="brand" href="{esc(brand_href)}">
     {_mark()}
     <span><b>{esc(name)}</b><small>{esc(tagline)}</small></span>
   </a>
@@ -309,7 +309,7 @@ def email_inner(
               <div style="font-size:12px;color:{colors["muted"]};">{esc(_comp_facts(sale))}</div>
               <div style="margin-top:6px;">
                 {f'<span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">{esc(sold)}</span>' if sold else ""}
-                <a href="{esc(sale.get("listing_url") or "#")}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">View listing</a>
+                {f'<a href="{esc(sale.get("listing_url"))}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">View listing</a>' if str(sale.get("listing_url") or "").strip() else ""}
               </div>
             </td>
           </tr>
@@ -350,7 +350,7 @@ def email_inner(
         <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
         <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
         <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
-        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["phone_display"])}</div>
+        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};"><a href="tel:{esc(advisor["phone_tel"])}" style="color:{colors["ink_soft"]};text-decoration:none;">{esc(advisor["phone_display"])}</a></div>
       </td></tr>
     </table>
     <span data-region-end="advisor"></span>
@@ -460,8 +460,9 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
         )
         sold_label = _comp_badge_label(sale)
         sold_html = f'<span class="sold-pill">{esc(sold_label)}</span>' if sold_label else ""
-        cards.append(
-            f"""<a class="comp-card" href="{esc(sale.get("listing_url") or "#")}" target="_blank" rel="noopener noreferrer">
+        listing = str(sale.get("listing_url") or "").strip()
+        view = '<span class="tile-more">View listing</span>' if listing else ""
+        inner = f"""
   {img}
   <div class="comp-body">
     {sold_html}
@@ -469,10 +470,14 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
     <span class="comp-addr">{esc(sale.get("address") or "")}</span>
     <span class="fine">{esc(_comp_facts(sale))}</span>
     <span class="fine">{esc(sale.get("neighborhood") or "")} · {esc(dist)}</span>
-    <span class="tile-more">View listing</span>
-  </div>
-</a>"""
-        )
+    {view}
+  </div>"""
+        if listing:
+            cards.append(
+                f'<a class="comp-card" href="{esc(listing)}" target="_blank" rel="noopener noreferrer">{inner}</a>'
+            )
+        else:
+            cards.append(f'<div class="comp-card">{inner}</div>')
     return f"""<section class="block comps" id="comps">
     <h2>Nearby comps</h2>
     <div class="comp-row" id="comp-row">{''.join(cards)}</div>
@@ -487,6 +492,12 @@ def page_dashboard(report: dict) -> str:
     advisor = officer_for_homeowner(homeowner)
     extra = float(assumptions["extra_monthly"])
     cache_bit = "1" if report["cache_hit"] else "0"
+    pulse = report.get("pulse") or {}
+    pulse_details = "".join(
+        f'<div><span class="eyebrow">{esc(item["label"])}</span><b>{esc(item["value"])}</b></div>'
+        for item in (pulse.get("details") or [])
+    )
+    mailto = f'mailto:{advisor["email"]}?subject={quote("HomeWorth question")}'
     boot = json.dumps(
         {
             "token": homeowner["token"],
@@ -511,11 +522,11 @@ def page_dashboard(report: dict) -> str:
         f'<button type="button" class="dot{" on" if i == 0 else ""}" data-slide="{i}" aria-label="Idea {i + 1}"></button>'
         for i in range(len(slides))
     )
-    body = f"""<div class="digest-shell">
+    body = f"""<div class="digest-shell" id="top">
 <label id="hw-haptic-label" class="hw-haptic" aria-hidden="true"><input id="hw-haptic-switch" type="checkbox" switch tabindex="-1" aria-hidden="true"></label>
 <main class="digest" data-cache-hit="{cache_bit}" data-property="{esc(homeowner["property_key"])}">
   <header class="digest-top">
-    <a class="digest-brand" href="/digest-demo">{_mark(28)} <span>{esc(BRAND["product_name"])}</span></a>
+    <a class="digest-brand" href="#top">{_mark(28)} <span>{esc(BRAND["product_name"])}</span></a>
     <p class="digest-address">{esc(homeowner["address"])}</p>
     <p class="digest-city">{esc(homeowner["city"])}, {esc(homeowner["state"])} {esc(homeowner["zip"])}</p>
   </header>
@@ -529,7 +540,7 @@ def page_dashboard(report: dict) -> str:
     </div>
     <div class="advisor-actions">
       <a class="icon-btn" href="tel:{esc(advisor["phone_tel"])}" data-cta="call_advisor" aria-label="Call {esc(advisor["name"])}">{_icon_phone()}</a>
-      <button type="button" class="icon-btn" data-cta="message_advisor" aria-label="Message {esc(advisor["name"])}">{_icon_mail()}</button>
+      <a class="icon-btn" href="{esc(mailto)}" data-cta="message_advisor" aria-label="Message {esc(advisor["name"])}">{_icon_mail()}</a>
     </div>
     <span data-region-end="advisor"></span>
   </section>
@@ -571,6 +582,7 @@ def page_dashboard(report: dict) -> str:
       {_refi_card(2, binds)}
       {_refi_card(3, binds)}
     </div>
+    <p class="fine refi-asof">{esc(binds.get("marketAsOf") or "")} Estimates only. Not an appraisal or a commitment to lend.</p>
   </section>
 
   <section class="cash-card" id="cashout">
@@ -665,7 +677,8 @@ def page_dashboard(report: dict) -> str:
   <div class="modal-card" role="dialog" aria-labelledby="pulse-title">
     <button type="button" class="modal-close" data-close="pulse-modal" aria-label="Close">×</button>
     <p class="hero-kicker" id="pulse-title">{esc(homeowner["zip"])} market pulse</p>
-    <p class="fine">This ZIP note is a sample illustration for the demo, not a live market feed. It is here so the monthly report stays simple: one line on the home screen, details only if you tap.</p>
+    <div class="pulse-stats">{pulse_details}</div>
+    <p class="fine">{esc(pulse.get("summary") or binds.get("zipPulse") or "")}</p>
     <button type="button" class="btn wide" data-close="pulse-modal">Got it</button>
   </div>
 </div>"""
@@ -698,7 +711,7 @@ def intro_email_inner(homeowner: dict, start_href: str, touch: dict) -> str:
         <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
         <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
         <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
-        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["phone_display"])}</div>
+        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};"><a href="tel:{esc(advisor["phone_tel"])}" style="color:{colors["ink_soft"]};text-decoration:none;">{esc(advisor["phone_display"])}</a></div>
       </td></tr>
     </table>
     <span data-region-end="advisor"></span>
@@ -745,11 +758,11 @@ def page_start(homeowner: dict | None = None) -> str:
             "fullAddress": full_address(homeowner) if homeowner and homeowner.get("address") else "",
         }
     ).replace("<", "\\u003c")
-    body = f"""<div class="digest-shell">
+    body = f"""<div class="digest-shell" id="top">
 <label id="hw-haptic-label" class="hw-haptic" aria-hidden="true"><input id="hw-haptic-switch" type="checkbox" switch tabindex="-1" aria-hidden="true"></label>
 <main class="digest start-shell">
   <header class="digest-top">
-    <a class="digest-brand" href="/start">{_mark(28)} <span>{esc(BRAND["product_name"])}</span></a>
+    <a class="digest-brand" href="#top">{_mark(28)} <span>{esc(BRAND["product_name"])}</span></a>
   </header>
 
   <section class="start-hero" id="step-home">
@@ -835,10 +848,10 @@ def page_start(homeowner: dict | None = None) -> str:
 
 
 def page_not_found() -> str:
-    body = f"""{_header(eyebrow="Sample")}
+    body = f"""{_header(eyebrow="HomeWorth", brand_href="/start", show_demo_nav=False)}
 <main class="wrap narrow">
-  <h1>That report is not in the sample.</h1>
-  <p>The demo includes three Brooklyn homeowners. Open the hub to pick one.</p>
-  <p><a class="btn" href="/digest-demo">Back to the demo hub</a></p>
+  <h1>This report link is not available.</h1>
+  <p>Open your HomeWorth invite, or start with your address to see an estimate.</p>
+  <p><a class="btn" href="/start">See your home's value</a></p>
 </main>"""
     return document(f"{BRAND['product_name']} · report not found", body)

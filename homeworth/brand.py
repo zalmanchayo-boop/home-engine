@@ -82,5 +82,10 @@ def advisor_lines() -> list[str]:
     ]
 
 
-def cta_message(intent: str, first_name: str) -> str:
-    return "Saved. Nothing was emailed or texted."
+def cta_message(intent: str, first_name: str, advisor_first: str = "Zalman") -> str:
+    advisor = (advisor_first or "Zalman").strip() or "Zalman"
+    if intent == "call_advisor":
+        return f"Calling {advisor}."
+    if intent == "message_advisor":
+        return f"Opening a message to {advisor}."
+    return f"Saved. {advisor} will follow up."

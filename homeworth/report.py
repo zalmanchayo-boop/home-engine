@@ -133,8 +133,15 @@ def build_report(
 
     market_rate = float(settings["national_rate"])
     market_source = settings.get("national_source") or "Market rate on file"
+    market_asof = str(settings.get("national_asof") or "")[:10]
     heloc_rate = float(settings["heloc_rate"])
     compare = market_rate if assumptions.compare_rate is None else float(assumptions.compare_rate)
+    rate_15 = _optional_float(settings.get("rate_15"))
+    rate_arm = _optional_float(settings.get("rate_arm"))
+    if rate_15 is None:
+        rate_15 = max(compare - 0.25, 2.5)
+    if rate_arm is None:
+        rate_arm = max(compare - 0.50, 2.5)
 
     baseline = project_payoff(balance, note_rate, contractual, 0)
     with_extra = project_payoff(balance, note_rate, contractual, assumptions.extra_monthly)
@@ -162,6 +169,7 @@ def build_report(
         market_source=market_source,
         remaining_months=remaining_months,
         interest_remaining=baseline["interest_paid"],
+        market_asof=market_asof,
     )
     tradeup = _tradeup_block(
         homeowner=homeowner,
@@ -195,6 +203,10 @@ def build_report(
         heloc_available=cashout["available"],
         pmi=refi["pmi"],
         credit=homeowner.get("credit"),
+        rate_15=rate_15,
+        rate_arm=rate_arm,
+        market_asof=market_asof,
+        arm_source=str(settings.get("arm_source") or ""),
     )
 
     report = {
@@ -264,6 +276,9 @@ def build_report(
             "compare_rate": compare,
             "down_pct": assumptions.down_pct,
             "market_rate": market_rate,
+            "rate_15": rate_15,
+            "rate_arm": rate_arm,
+            "market_asof": market_asof,
             "value_vote": assumptions.value_vote or "spot_on",
             "tuned_value": value,
             "base_value": base_value,
@@ -410,6 +425,7 @@ def _refi_block(
     market_source,
     remaining_months,
     interest_remaining,
+    market_asof="",
 ) -> dict:
     credit = homeowner.get("credit")
     new_pi_30 = loan_pi(balance, compare, 30, credit) if balance > 0 else 0.0
@@ -439,6 +455,7 @@ def _refi_block(
         "compare_rate": compare,
         "market_rate": market_rate,
         "market_source": market_source,
+        "market_asof": market_asof,
         "rate_adjusted": abs(compare - market_rate) > 0.001,
         "current_pi": contractual,
         "new_pi_30": new_pi_30,
@@ -625,6 +642,9 @@ def _binds(report: dict) -> dict[str, str]:
         "breakEven": f"{refi['break_even_months']} months" if refi["break_even_months"] else "—",
         "refiNote": refi["note"],
         "marketSource": refi["market_source"],
+        "marketAsOf": _market_asof_label(refi),
+        "rate15": rate(report["assumptions"].get("rate_15") or 0),
+        "rateArm": rate(report["assumptions"].get("rate_arm") or 0),
         "pmiLtv": percent(pmi["current_ltv"]),
         "pmiNote": pmi["note"],
         "pmiMonthly": money(pmi["current_monthly"]),
@@ -647,7 +667,7 @@ def _binds(report: dict) -> dict[str, str]:
         "helocAvail": money(heloc["draw_max"]),
         "gainBadge": _gain_badge(report),
         "purchaseYear": str(report["homeowner"].get("purchase_date") or "")[:4],
-        "zipPulse": _zip_pulse(report["homeowner"]["zip"]),
+        "zipPulse": (report.get("pulse") or {}).get("headline") or _zip_pulse(report["homeowner"]["zip"]),
         "zipCode": report["homeowner"]["zip"],
         "buyHome": compact_money(report["purchasing"]["buy_home"]),
         "buyInvest": compact_money(report["purchasing"]["buy_invest"]),
@@ -708,13 +728,20 @@ def _rate_term_label(report: dict) -> str:
     return note
 
 
+def _market_asof_label(refi: dict) -> str:
+    as_of = str(refi.get("market_asof") or "")[:10]
+    source = refi.get("market_source") or "Freddie Mac PMMS"
+    if as_of:
+        try:
+            pretty = datetime.strptime(as_of, "%Y-%m-%d").strftime("%b %-d, %Y")
+        except ValueError:
+            pretty = as_of
+        return f"Benchmark rates as of {pretty}. {source}."
+    return source
+
+
 def _zip_pulse(zip_code: str) -> str:
-    pulses = {
-        "11215": "11215 is in demand and holding steady",
-        "11216": "11216 is active and holding steady",
-        "11209": "11209 is balanced and holding steady",
-    }
-    return pulses.get(str(zip_code), f"{zip_code} is holding steady")
+    return f"{zip_code} market snapshot"
 
 
 def _value_history(*, purchase_price: float | None, purchase_date: date | None, current_value: float, as_of: date) -> list[dict]:
@@ -848,9 +875,24 @@ def _refi_cards(
     heloc_available: float,
     pmi: dict,
     credit: str | None,
+    rate_15: float | None = None,
+    rate_arm: float | None = None,
+    market_asof: str = "",
+    arm_source: str = "",
 ) -> dict:
-    rate_15 = max(compare - 0.25, 2.5)
-    rate_arm = max(compare - 0.50, 2.5)
+    rate_15 = float(rate_15) if rate_15 not in (None, "") else max(compare - 0.25, 2.5)
+    rate_arm = float(rate_arm) if rate_arm not in (None, "") else max(compare - 0.50, 2.5)
+    as_of_bit = ""
+    if market_asof:
+        try:
+            as_of_bit = " Benchmark week of " + datetime.strptime(str(market_asof)[:10], "%Y-%m-%d").strftime("%b %-d, %Y") + "."
+        except ValueError:
+            as_of_bit = f" Benchmark as of {market_asof}."
+    arm_bit = (
+        " Freddie Mac is not publishing a current 5/1 ARM average, so this ARM illustration starts from the 30-year benchmark."
+        if arm_source != "pmms"
+        else ""
+    )
     pi_30 = loan_pi(balance, compare, 30, credit) if balance > 0 else 0.0
     pi_15 = loan_pi(balance, rate_15, 15, credit) if balance > 0 else 0.0
     pi_arm = loan_pi(balance, rate_arm, 30, credit) if balance > 0 else 0.0
@@ -893,6 +935,7 @@ def _refi_cards(
                     f"The current note is illustrated at {rate(note_rate)}. A HELOC illustration "
                     f"prices a second lien separately, with about {money(heloc_available)} available "
                     "at 80% combined loan-to-value. This is not a commitment to lend."
+                    + as_of_bit
                 ),
             },
             {
@@ -905,6 +948,7 @@ def _refi_cards(
                     f"A new 15-year illustration at {rate(rate_15)} is about {money(pi_15)} "
                     f"principal and interest each month, versus {money(contractual)} today. "
                     "A shorter term can raise the payment even when total interest falls."
+                    + as_of_bit
                 ),
             },
             {
@@ -917,6 +961,8 @@ def _refi_cards(
                     f"A 5/1 ARM illustration starts at {rate(rate_arm)} with about {money(pi_arm)} "
                     "principal and interest. After five years the rate can change. "
                     "This is an estimate, not a credit decision."
+                    + arm_bit
+                    + as_of_bit
                 ),
             },
         ]
@@ -932,6 +978,7 @@ def _refi_cards(
                     f"At {rate(compare)}, a new 30-year illustration is about {money(pi_30)} "
                     f"principal and interest, versus {money(contractual)} today "
                     f"({_signed_monthly(save_30)}). Closing costs are not included."
+                    + as_of_bit
                 ),
             },
             {
@@ -943,6 +990,7 @@ def _refi_cards(
                 "detail": (
                     f"A 15-year illustration at {rate(rate_15)} is about {money(pi_15)} "
                     f"principal and interest each month. The payment can rise while total interest falls."
+                    + as_of_bit
                 ),
             },
             {
@@ -954,6 +1002,8 @@ def _refi_cards(
                 "detail": (
                     f"A 5/1 ARM illustration starts at {rate(rate_arm)} with about {money(pi_arm)} "
                     "principal and interest. After five years the rate can change."
+                    + arm_bit
+                    + as_of_bit
                 ),
             },
         ]
