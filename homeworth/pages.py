@@ -223,18 +223,6 @@ def page_hub(homeowners: list[dict], snapshot: dict, events: list[dict], month_l
     return document(f"{BRAND['product_name']} demo hub", body, scripts=("hub.js",))
 
 
-def _sparkline_svg() -> str:
-    gold = BRAND["colors"]["gold"]
-    navy = BRAND["colors"]["navy"]
-    paper = BRAND["colors"]["paper"]
-    return f"""<svg viewBox="0 0 320 120" width="100%" height="120" role="img" aria-label="Stylized home value trend">
-  <rect width="320" height="120" rx="16" fill="{paper}"/>
-  <path d="M18 86 C 70 82, 96 78, 128 70 S 190 42, 230 38 S 286 28, 304 22" fill="none" stroke="{gold}" stroke-width="4" stroke-linecap="round"/>
-  <path d="M18 86 C 70 82, 96 78, 128 70 S 190 42, 230 38 S 286 28, 304 22 L 304 108 L 18 108 Z" fill="{gold}" opacity=".22"/>
-  <circle cx="304" cy="22" r="5" fill="{navy}"/>
-</svg>"""
-
-
 def _sold_badge_label(sale: dict) -> str:
     from .store import verified_sold_date
 
@@ -280,14 +268,48 @@ def _comp_photo_html(sale: dict, *, asset_base: str, width: int, height: int) ->
     )
 
 
+def _email_teaser_block(teaser: dict | None, colors: dict, serif: str, sans: str) -> str:
+    if teaser and teaser.get("headline"):
+        return f"""<tr><td style="padding:22px 20px 8px;background:{colors["navy_deep"]};">
+    <table role="presentation" width="100%" style="width:100%;background:{colors["navy"]};border:1px solid #3d4d66;border-radius:18px;">
+      <tr><td style="padding:20px 18px;text-align:center;">
+        <div style="font-family:{sans};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold"]};font-weight:700;">{esc(teaser.get("kicker") or "HomeWorth estimate")}</div>
+        <div style="margin-top:8px;font-family:{serif};font-size:32px;line-height:1.1;color:{colors["paper"]};">{esc(teaser["headline"])}</div>
+        <div style="margin-top:8px;font-family:{sans};font-size:13px;color:{colors["gold_soft"]};">{esc(teaser.get("detail") or "Estimates only. Not an appraisal.")}</div>
+      </td></tr>
+    </table>
+  </td></tr>"""
+    return f"""<tr><td style="padding:22px 20px 8px;background:{colors["navy_deep"]};">
+    <table role="presentation" width="100%" style="width:100%;background:{colors["navy"]};border:1px solid #3d4d66;border-radius:18px;">
+      <tr><td style="padding:20px 18px;text-align:center;">
+        <div style="font-family:{sans};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold"]};font-weight:700;">Monthly HomeWorth estimate</div>
+        <div style="margin-top:8px;font-family:{serif};font-size:28px;line-height:1.15;color:{colors["paper"]};">A private update is ready</div>
+        <div style="margin-top:8px;font-family:{sans};font-size:13px;color:{colors["gold_soft"]};">Open the report to see this month's figures.</div>
+      </td></tr>
+    </table>
+  </td></tr>"""
+
+
+def _unsubscribe_footer(unsubscribe_href: str, colors: dict, sans: str) -> str:
+    if not unsubscribe_href:
+        return ""
+    return (
+        f'<p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:12px 0 0;">'
+        f'<a href="{esc(unsubscribe_href)}" style="color:{colors["muted"]};">Unsubscribe</a>'
+        f" from HomeWorth emails.</p>"
+    )
+
+
 def email_inner(
     homeowner: dict,
     report_href: str,
     month_label: str,
     asset_base: str = "",
     sales: list[dict] | None = None,
+    teaser: dict | None = None,
+    unsubscribe_href: str = "",
 ) -> str:
-    """Short monthly email. No home value, so opening it does not burn an AVM."""
+    """Short monthly email. Cached figures only; never calls the valuation provider."""
     colors = BRAND["colors"]
     advisor = officer_for_homeowner(homeowner)
     lender_name = advisor["company"]
@@ -327,9 +349,7 @@ def email_inner(
     <div style="font-family:{serif};font-weight:400;font-size:32px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;">{esc(BRAND["product_name"])}</div>
     <div style="margin-top:6px;font-family:{sans};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:{colors["gold"]};">{esc(month_label)}</div>
   </td></tr>
-  <tr><td style="padding:18px 20px 8px;background:{colors["navy_deep"]};">
-    {_sparkline_svg()}
-  </td></tr>
+  {_email_teaser_block(teaser, colors, serif, sans)}
   <tr><td style="padding:26px 24px 8px;background:{colors["navy"]};text-align:center;color:{colors["paper"]};">
     <h1 style="font-family:{serif};font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.03em;margin:0;color:{colors["paper"]};">Your new home value estimate is ready</h1>
     <p style="margin:12px 0 0;font-family:{sans};font-size:15px;color:{colors["gold_soft"]};">{esc(full_address(homeowner))}</p>
@@ -367,12 +387,13 @@ def email_inner(
     </div>
   </td></tr>
   <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
-    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">Estimates &amp; illustrations only. {esc(BRAND["compliance"]["body"])}</p>
+    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">{esc(BRAND["compliance"]["body"])}</p>
     <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
       {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
       {esc(lender_name)}, NMLS #{esc(lender_nmls)}<br>
       {esc(advisor["equal_housing"])}
     </p>
+    {_unsubscribe_footer(unsubscribe_href, colors, sans)}
     <span data-region-end="compliance"></span>
   </td></tr>
 </table>
@@ -386,7 +407,20 @@ def page_email(
     asset_base: str = "",
     sales: list[dict] | None = None,
 ) -> str:
-    inner = email_inner(homeowner, report_href, month_label, asset_base=asset_base, sales=sales)
+    from .config import base_url
+    from .services.digest import cached_email_teaser
+
+    token = homeowner.get("token") or ""
+    preview_base = (asset_base or base_url()).rstrip("/")
+    inner = email_inner(
+        homeowner,
+        report_href,
+        month_label,
+        asset_base=asset_base,
+        sales=sales,
+        teaser=cached_email_teaser(homeowner),
+        unsubscribe_href=f"{preview_base}/unsubscribe/{token}" if token else "",
+    )
     body = f"""{_header(eyebrow="Email preview")}
 <main class="wrap">
   <div class="preview-bar">
@@ -755,7 +789,7 @@ def page_dashboard(report: dict) -> str:
     return document(title, body, scripts=("dashboard.js",))
 
 
-def intro_email_inner(homeowner: dict, start_href: str, touch: dict) -> str:
+def intro_email_inner(homeowner: dict, start_href: str, touch: dict, unsubscribe_href: str = "") -> str:
     colors = BRAND["colors"]
     advisor = officer_for_homeowner(homeowner)
     serif = BRAND["fonts"]["display_stack"].replace('"', "'")
@@ -792,10 +826,50 @@ def intro_email_inner(homeowner: dict, start_href: str, touch: dict) -> str:
       {esc(advisor["company"])}, NMLS #{esc(advisor["company_nmls"])}<br>
       {esc(advisor["equal_housing"])}
     </p>
+    {_unsubscribe_footer(unsubscribe_href, colors, sans)}
     <span data-region-end="compliance"></span>
   </td></tr>
 </table>
 </div>"""
+
+
+def page_unsubscribe(homeowner: dict, *, resubscribed: bool = False) -> str:
+    first = homeowner.get("first_name") or "there"
+    token = homeowner.get("token") or ""
+    reason = (homeowner.get("suppressed_reason") or "").strip()
+    if resubscribed:
+        title = "You're subscribed again"
+        lede = "HomeWorth monthly estimates can reach this inbox again."
+        action = ""
+    elif homeowner.get("email_suppressed") and reason in {"bounce", "complaint"}:
+        title = "This inbox is paused"
+        lede = (
+            "HomeWorth stopped sending because mail could not be delivered or a spam report was received. "
+            "Ask your loan officer if you want these emails restored."
+        )
+        action = ""
+    else:
+        title = "You're unsubscribed"
+        lede = "HomeWorth will stop sending monthly estimates and intro emails to this address."
+        action = f"""<form method="post" action="/unsubscribe/{esc(token)}/resubscribe">
+      <button class="btn" type="submit">Resubscribe</button>
+    </form>"""
+    advisor = officer_for_homeowner(homeowner)
+    body = f"""{_header(eyebrow="Email preferences", show_demo_nav=False, brand_href="/start")}
+<main class="wrap narrow">
+  <p class="eyebrow">HomeWorth</p>
+  <h1>{esc(title)}</h1>
+  <p class="lede">Hi {esc(first)}. {esc(lede)}</p>
+  {action}
+  <footer class="legal" data-region="compliance">
+    <p>{esc(BRAND["compliance"]["body"])}</p>
+    <p>{esc(advisor["name"])} · NMLS #{esc(advisor["nmls"])}</p>
+    <p>{esc(advisor["company"])} · NMLS #{esc(advisor["company_nmls"])}</p>
+    <p class="ehl">{_equal_housing()} {esc(advisor["equal_housing"])}</p>
+    <span data-region-end="compliance"></span>
+  </footer>
+</main>"""
+    return document(f"{BRAND['product_name']} · email preferences", body)
 
 
 def page_intro_preview(homeowner: dict, touch_number: int, html: str) -> str:

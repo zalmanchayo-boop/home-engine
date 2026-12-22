@@ -275,6 +275,48 @@ def init_db(path: str | Path) -> None:
         _ensure_column(con, "hw_comps", "listed_date", "TEXT")
         _ensure_column(con, "hw_comps", "days_on_market", "REAL")
         _ensure_column(con, "hw_comps", "listing_status", "TEXT")
+        _ensure_column(con, "hw_homeowners", "email_suppressed", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(con, "hw_homeowners", "suppressed_reason", "TEXT")
+        _ensure_column(con, "hw_homeowners", "suppressed_at", "REAL")
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS cron_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job TEXT NOT NULL,
+                period_key TEXT NOT NULL,
+                status TEXT NOT NULL,
+                dry_run INTEGER NOT NULL DEFAULT 0,
+                detail TEXT,
+                started_at REAL NOT NULL,
+                finished_at REAL
+            )
+            """
+        )
+        con.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_cron_runs_live
+            ON cron_runs(job, period_key)
+            WHERE dry_run = 0 AND status IN ('running', 'ok')
+            """
+        )
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_cron_runs_job ON cron_runs(job, started_at DESC)"
+        )
+        con.execute(
+            """
+            CREATE TABLE IF NOT EXISTS email_webhook_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_type TEXT NOT NULL,
+                email TEXT,
+                provider_id TEXT,
+                detail TEXT,
+                ts REAL NOT NULL
+            )
+            """
+        )
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_email_webhook_log_ts ON email_webhook_log(ts DESC)"
+        )
         con.execute(
             """
             CREATE TABLE IF NOT EXISTS intro_sends (
@@ -1026,6 +1068,9 @@ def _homeowner_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "loan_officer_id": row["loan_officer_id"] if "loan_officer_id" in row.keys() else None,
         "phone": (row["phone"] if "phone" in row.keys() else None) or "",
         "active": bool(row["active"]),
+        "email_suppressed": bool(row["email_suppressed"]) if "email_suppressed" in row.keys() else False,
+        "suppressed_reason": (row["suppressed_reason"] if "suppressed_reason" in row.keys() else None) or "",
+        "suppressed_at": float(row["suppressed_at"]) if "suppressed_at" in row.keys() and row["suppressed_at"] not in (None, "") else None,
     }
 
 
@@ -1613,6 +1658,328 @@ def record_intro_send(
         con.close()
 
 
+def latest_cached_valuation(property_key: str) -> dict[str, Any] | None:
+    """Most recent SQLite valuation for a property. Never calls a provider."""
+    if not property_key or _db_path is None:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT * FROM hw_valuations
+            WHERE property_key = ?
+            ORDER BY year_month DESC, pulled_at DESC
+            LIMIT 1
+            """,
+            (property_key,),
+        ).fetchone()
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "property_key": row["property_key"],
+        "year_month": row["year_month"],
+        "address": row["address"] or "",
+        "value": float(row["value"]),
+        "value_low": float(row["value_low"] or 0),
+        "value_high": float(row["value_high"] or 0),
+        "source": row["source"] or "",
+        "pulled_at": float(row["pulled_at"]),
+    }
+
+
+def list_homeowners_by_email(email: str) -> list[dict[str, Any]]:
+    cleaned = (email or "").strip()
+    if not cleaned:
+        return []
+    con = _connect()
+    try:
+        rows = con.execute(
+            "SELECT * FROM hw_homeowners WHERE lower(email) = lower(?) AND active = 1",
+            (cleaned,),
+        ).fetchall()
+    finally:
+        con.close()
+    return [_homeowner_from_row(row) for row in rows]
+
+
+def suppress_homeowner_email(
+    *,
+    email: str | None = None,
+    token: str | None = None,
+    homeowner_id: int | None = None,
+    reason: str,
+) -> list[dict[str, Any]]:
+    now = time.time()
+    reason = (reason or "unsubscribed").strip()[:64] or "unsubscribed"
+    con = _connect()
+    try:
+        if homeowner_id:
+            con.execute(
+                """
+                UPDATE hw_homeowners
+                SET email_suppressed = 1, suppressed_reason = ?, suppressed_at = ?, updated_at = ?
+                WHERE id = ? AND active = 1
+                """,
+                (reason, now, now, int(homeowner_id)),
+            )
+        elif token:
+            con.execute(
+                """
+                UPDATE hw_homeowners
+                SET email_suppressed = 1, suppressed_reason = ?, suppressed_at = ?, updated_at = ?
+                WHERE token = ? AND active = 1
+                """,
+                (reason, now, now, token),
+            )
+        elif email:
+            con.execute(
+                """
+                UPDATE hw_homeowners
+                SET email_suppressed = 1, suppressed_reason = ?, suppressed_at = ?, updated_at = ?
+                WHERE lower(email) = lower(?) AND active = 1
+                """,
+                (reason, now, now, email.strip()),
+            )
+        con.commit()
+    finally:
+        con.close()
+    if homeowner_id:
+        row = get_homeowner_by_id(int(homeowner_id))
+        return [row] if row else []
+    if token:
+        row = get_homeowner_record(token)
+        return [row] if row else []
+    return list_homeowners_by_email(email or "")
+
+
+def clear_homeowner_suppression(
+    *,
+    token: str | None = None,
+    homeowner_id: int | None = None,
+) -> dict[str, Any] | None:
+    now = time.time()
+    con = _connect()
+    try:
+        if homeowner_id:
+            con.execute(
+                """
+                UPDATE hw_homeowners
+                SET email_suppressed = 0, suppressed_reason = NULL, suppressed_at = NULL, updated_at = ?
+                WHERE id = ? AND active = 1
+                """,
+                (now, int(homeowner_id)),
+            )
+        elif token:
+            con.execute(
+                """
+                UPDATE hw_homeowners
+                SET email_suppressed = 0, suppressed_reason = NULL, suppressed_at = NULL, updated_at = ?
+                WHERE token = ? AND active = 1
+                """,
+                (now, token),
+            )
+        con.commit()
+    finally:
+        con.close()
+    if homeowner_id:
+        return get_homeowner_by_id(int(homeowner_id))
+    if token:
+        return get_homeowner_record(token)
+    return None
+
+
+def last_intro_sent_at(homeowner_id: int) -> float | None:
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT ts FROM intro_sends
+            WHERE homeowner_id = ? AND dry_run = 0 AND status = 'sent'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (int(homeowner_id),),
+        ).fetchone()
+    finally:
+        con.close()
+    return float(row["ts"]) if row else None
+
+
+def record_email_webhook(
+    *,
+    event_type: str,
+    email: str | None = None,
+    provider_id: str | None = None,
+    detail: str | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO email_webhook_log (event_type, email, provider_id, detail, ts)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (event_type, email, provider_id, detail, time.time()),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
+def claim_cron_run(job: str, period_key: str, *, stale_after: float = 1800) -> dict[str, Any]:
+    """Atomically claim a live cron slot. Returns skipped=True if already running or done."""
+    now = time.time()
+    con = _connect()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        row = con.execute(
+            """
+            SELECT * FROM cron_runs
+            WHERE job = ? AND period_key = ? AND dry_run = 0 AND status IN ('running', 'ok')
+            ORDER BY id DESC LIMIT 1
+            """,
+            (job, period_key),
+        ).fetchone()
+        if row and row["status"] == "ok":
+            con.execute("COMMIT")
+            return {
+                "claimed": False,
+                "skipped": True,
+                "reason": "already_ran",
+                "run_id": row["id"],
+                "status": row["status"],
+            }
+        if row and row["status"] == "running":
+            started = float(row["started_at"] or 0)
+            if now - started < stale_after:
+                con.execute("COMMIT")
+                return {
+                    "claimed": False,
+                    "skipped": True,
+                    "reason": "already_running",
+                    "run_id": row["id"],
+                    "status": row["status"],
+                }
+            con.execute(
+                "UPDATE cron_runs SET status = 'error', detail = ?, finished_at = ? WHERE id = ?",
+                ("stale_lock", now, row["id"]),
+            )
+        try:
+            cur = con.execute(
+                """
+                INSERT INTO cron_runs (job, period_key, status, dry_run, started_at)
+                VALUES (?, ?, 'running', 0, ?)
+                """,
+                (job, period_key, now),
+            )
+        except sqlite3.IntegrityError:
+            con.execute("COMMIT")
+            return {"claimed": False, "skipped": True, "reason": "already_ran"}
+        run_id = int(cur.lastrowid)
+        con.execute("COMMIT")
+        return {"claimed": True, "skipped": False, "run_id": run_id}
+    except Exception:
+        try:
+            con.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
+        raise
+    finally:
+        con.close()
+
+
+def finish_cron_run(run_id: int, *, status: str, detail: str | None = None) -> None:
+    con = _connect()
+    try:
+        con.execute(
+            "UPDATE cron_runs SET status = ?, detail = ?, finished_at = ? WHERE id = ?",
+            (status, detail, time.time(), int(run_id)),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def record_cron_dry_run(job: str, period_key: str, detail: str | None = None) -> int:
+    now = time.time()
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO cron_runs (job, period_key, status, dry_run, detail, started_at, finished_at)
+            VALUES (?, ?, 'preview', 1, ?, ?, ?)
+            """,
+            (job, period_key, detail, now, now),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
+def list_cron_runs(limit: int = 20) -> list[dict[str, Any]]:
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT * FROM cron_runs
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (max(1, min(int(limit), 100)),),
+        ).fetchall()
+    finally:
+        con.close()
+    return [
+        {
+            "id": row["id"],
+            "job": row["job"],
+            "period_key": row["period_key"],
+            "status": row["status"],
+            "dry_run": bool(row["dry_run"]),
+            "detail": row["detail"],
+            "started_at": row["started_at"],
+            "finished_at": row["finished_at"],
+        }
+        for row in rows
+    ]
+
+
+def last_cron_run(job: str, *, live_only: bool = True) -> dict[str, Any] | None:
+    con = _connect()
+    try:
+        if live_only:
+            row = con.execute(
+                """
+                SELECT * FROM cron_runs
+                WHERE job = ? AND dry_run = 0
+                ORDER BY id DESC LIMIT 1
+                """,
+                (job,),
+            ).fetchone()
+        else:
+            row = con.execute(
+                "SELECT * FROM cron_runs WHERE job = ? ORDER BY id DESC LIMIT 1",
+                (job,),
+            ).fetchone()
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "job": row["job"],
+        "period_key": row["period_key"],
+        "status": row["status"],
+        "dry_run": bool(row["dry_run"]),
+        "detail": row["detail"],
+        "started_at": row["started_at"],
+        "finished_at": row["finished_at"],
+    }
+
+
 def recap_already_sent(loan_officer_id: int, kind: str, period_key: str) -> bool:
     con = _connect()
     try:
@@ -1904,6 +2271,14 @@ def reset_tables() -> None:
         con.execute("DELETE FROM hw_checkins")
         con.execute("DELETE FROM hw_messages")
         con.execute("DELETE FROM hw_referrals")
+        con.execute("DELETE FROM cron_runs")
+        con.execute("DELETE FROM email_webhook_log")
+        con.execute(
+            """
+            UPDATE hw_homeowners
+            SET email_suppressed = 0, suppressed_reason = NULL, suppressed_at = NULL
+            """
+        )
         con.execute(
             "DELETE FROM hw_homeowners WHERE scenario IN ('imported', 'prospect', 'optin') OR scenario IS NULL"
         )

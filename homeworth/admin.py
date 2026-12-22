@@ -8,16 +8,19 @@ from typing import Any, Optional
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .config import admin_token, base_url, dev_admin, rentcast_configured, rentcast_monthly_budget
+from .config import admin_token, auto_scheduler_enabled, base_url, dev_admin, rentcast_configured, rentcast_monthly_budget
 from .fmt import money
 from .pages import document, esc
 from .seed import full_address, full_name
+from .services.cron import cron_status, run_job
 from .services.digest import send_due_digests, send_monthly_digest
 from .services.homeowners import import_homeowners_csv, upsert_homeowner
 from .services.intro import preview_intro, send_intro_touch
 from .services.lo_alerts import preview_email, send_daily_recaps, send_weekly_recaps
 from .services.loan_officers import officer_for_homeowner, upsert_loan_officer
 from .services.optin import upsert_prospect
+from .services.suppression import resubscribe
+from .services.webhooks import handle_resend_webhook
 from .services.dashboard import CHECKIN_INTENTS, upgrade_labels
 from .store import (
     api_usage_summary,
@@ -53,6 +56,9 @@ def _provided_token(request: Request) -> str:
     header = request.headers.get("authorization") or ""
     if header.lower().startswith("bearer "):
         return header[7:].strip()
+    alt = (request.headers.get("x-admin-token") or "").strip()
+    if alt:
+        return alt
     query = (request.query_params.get("token") or request.query_params.get("admin_token") or "").strip()
     if query:
         return query
@@ -193,6 +199,57 @@ def _lo_alerts_card() -> str:
   </section>"""
 
 
+def _cron_card() -> str:
+    status = cron_status()
+    last_bits = []
+    labels = {
+        "intro_sequence": "Intro sequence",
+        "monthly_digest": "Monthly digest",
+        "lo_daily": "LO daily recap",
+        "lo_weekly": "LO weekly recap",
+    }
+    for job, label in labels.items():
+        row = (status.get("jobs") or {}).get(job)
+        if row and row.get("finished_at"):
+            when = datetime.fromtimestamp(row["finished_at"]).strftime("%b %d, %I:%M %p")
+            last_bits.append(
+                f"<div><b>{esc(when)}</b><span>{esc(label)} · {esc(row.get('status') or '')} · {esc(row.get('period_key') or '')}</span></div>"
+            )
+        else:
+            last_bits.append(f"<div><b>Not yet</b><span>{esc(label)}</span></div>")
+    recent_rows = []
+    for row in status.get("recent") or []:
+        when = datetime.fromtimestamp(row["started_at"]).strftime("%b %d, %I:%M %p") if row.get("started_at") else ""
+        recent_rows.append(
+            f"<tr><td>{esc(when)}</td><td>{esc(row.get('job'))}</td><td>{esc(row.get('period_key'))}</td>"
+            f"<td>{esc(row.get('status'))}{' · dry run' if row.get('dry_run') else ''}</td></tr>"
+        )
+    scheduler = "On" if auto_scheduler_enabled() else "Off"
+    table = (
+        "<table class=\"grid\"><thead><tr><th>When</th><th>Job</th><th>Period</th><th>Status</th></tr></thead>"
+        f"<tbody>{''.join(recent_rows) or '<tr><td colspan=\"4\">No cron runs yet.</td></tr>'}</tbody></table>"
+    )
+    return f"""<section class="panel admin-usage">
+    <h2>Automation</h2>
+    <p class="fine">In-process scheduler: <b>{esc(scheduler)}</b>. Jobs stay idempotent by America/New_York period, so retries never double-send.</p>
+    <div class="quad">{''.join(last_bits)}</div>
+    {table}
+    <form class="admin-form" method="post" action="/admin/homeworth/cron-run">
+      <label>Job
+        <select name="job">
+          <option value="all">All jobs</option>
+          <option value="intro_sequence">Intro sequence</option>
+          <option value="monthly_digest">Monthly digest</option>
+          <option value="lo_daily">LO daily recap</option>
+          <option value="lo_weekly">LO weekly recap</option>
+        </select>
+      </label>
+      <label class="check-row"><input type="checkbox" name="dry_run" value="1" checked> Dry run</label>
+      <button class="btn" type="submit">Run job</button>
+    </form>
+  </section>"""
+
+
 def page_admin(message: str = "") -> str:
     usage = api_usage_summary()
     budget = rentcast_monthly_budget()
@@ -259,6 +316,7 @@ def page_admin(message: str = "") -> str:
   <p class="fine">Opt-in: <b>{esc("Yes" if homeowner.get("opted_in_at") else "Waiting")}</b> · Intro touch {esc(last_intro_touch(homeowner["id"]))}/5</p>
   <p class="fine">Invite: <a href="/start/{esc(homeowner["token"])}">/start/{esc(homeowner["token"])}</a></p>
   <p class="fine">Last email: {esc(sent)}</p>
+  <p class="fine">Email: <b>{esc("Suppressed · " + (homeowner.get("suppressed_reason") or "unsubscribed") if homeowner.get("email_suppressed") else "Subscribed")}</b></p>
   <p class="fine">Engagement score: <b>{esc(row["score"]["score"])}</b></p>
   <p class="fine">Tuned value: <b>{esc(tune_line)}</b></p>
   <p class="fine">Latest check-in: <b>{esc(checkin_line)}</b></p>
@@ -285,6 +343,10 @@ def page_admin(message: str = "") -> str:
       <label class="check-row"><input type="checkbox" name="dry_run" value="1" checked> Dry run</label>
       <button class="btn secondary" type="submit">Send next intro touch</button>
     </form>
+    {f'''<form method="post" action="/admin/homeworth/resubscribe">
+      <input type="hidden" name="homeowner_id" value="{esc(homeowner["id"])}">
+      <button class="btn secondary" type="submit">Re-enable emails</button>
+    </form>''' if homeowner.get("email_suppressed") else ""}
   </div>
 </article>"""
         )
@@ -310,6 +372,7 @@ def page_admin(message: str = "") -> str:
     </div>
   </section>
   {_lo_alerts_card()}
+  {_cron_card()}
   <section class="panel">
     <h2>Homeowners</h2>
     <div class="cards admin-cards">{''.join(cards) or '<p class="fine">No homeowners yet.</p>'}</div>
@@ -434,6 +497,33 @@ async def admin_import(request: Request, file: UploadFile = File(...)):
     return HTMLResponse(page_admin(msg))
 
 
+@router.post("/admin/homeworth/resubscribe")
+async def admin_resubscribe(request: Request, homeowner_id: int = Form(...)):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    saved = resubscribe(homeowner_id=int(homeowner_id))
+    msg = f"Re-enabled emails for {full_name(saved)}." if saved else "Homeowner not found."
+    return HTMLResponse(page_admin(msg))
+
+
+@router.post("/admin/homeworth/cron-run")
+async def admin_cron_run(request: Request, job: str = Form("all"), dry_run: str | None = Form(None)):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    result = run_job(job, dry_run=bool(dry_run))
+    if result.get("skipped"):
+        msg = f"{job} already ran for {result.get('period_key')}."
+    elif result.get("ok") and dry_run:
+        msg = f"Dry run ready for {job}."
+    elif result.get("ok"):
+        msg = f"Ran {job}."
+    else:
+        msg = result.get("error") or "Cron run failed."
+    return HTMLResponse(page_admin(msg))
+
+
 @router.post("/admin/homeworth/send-one")
 async def admin_send_one(request: Request, homeowner_id: int = Form(...), dry_run: str | None = Form(None)):
     blocked = _html_gate(request)
@@ -441,7 +531,8 @@ async def admin_send_one(request: Request, homeowner_id: int = Form(...), dry_ru
         return blocked
     result = send_monthly_digest(homeowner_id, dry_run=bool(dry_run))
     if result.get("skipped"):
-        msg = "Already sent this month."
+        reason = result.get("reason") or "skipped"
+        msg = "Email is suppressed for this homeowner." if reason == "suppressed" else "Already sent this month." if reason == "already_sent" else f"Send skipped: {reason}."
     elif result.get("ok") and dry_run:
         msg = f"Dry run ready for {result.get('email')}."
     elif result.get("ok"):
@@ -887,4 +978,32 @@ def api_status(request: Request):
         "usage": usage,
         "budget": rentcast_monthly_budget(),
         "homeowners": len(list_homeowners()),
+        "scheduler": auto_scheduler_enabled(),
+        "cron": cron_status(),
     }
+
+
+@router.post("/api/homeworth/cron/run")
+async def api_cron_run(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    job = str(body.get("job") or "all").strip() or "all"
+    dry_run = _truthy(body.get("dry_run") if "dry_run" in body else body.get("dryRun"))
+    result = run_job(job, dry_run=dry_run)
+    if result.get("error") == "unknown_job":
+        return JSONResponse(result, status_code=400)
+    return result
+
+
+@router.post("/api/homeworth/webhooks/resend")
+async def api_resend_webhook(request: Request):
+    payload = await request.body()
+    status, body = handle_resend_webhook(payload, request.headers)
+    return JSONResponse(body, status_code=status)
