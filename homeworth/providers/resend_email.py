@@ -1,0 +1,50 @@
+"""Resend HTTP email sender. Tests inject ``http_post`` so no network is used."""
+from __future__ import annotations
+
+from typing import Any, Callable, Optional
+
+import httpx
+
+from ..config import from_email, reply_to, resend_api_key
+
+RESEND_URL = "https://api.resend.com/emails"
+HttpPost = Callable[..., Any]
+
+
+def send_email(
+    *,
+    to: str,
+    subject: str,
+    html: str,
+    text: str | None = None,
+    http_post: HttpPost | None = None,
+    api_key: str | None = None,
+    timeout: float = 20.0,
+) -> dict:
+    key = (api_key if api_key is not None else resend_api_key()).strip()
+    if not key:
+        raise RuntimeError("RESEND_API_KEY is not configured")
+    payload = {
+        "from": from_email(),
+        "to": [to],
+        "subject": subject,
+        "html": html,
+        "reply_to": reply_to(),
+    }
+    if text:
+        payload["text"] = text
+    poster = http_post or httpx.post
+    response = poster(
+        RESEND_URL,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+        },
+        json=payload,
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    body = response.json() if hasattr(response, "json") else {}
+    if not isinstance(body, dict):
+        body = {"id": None}
+    return {"ok": True, "id": body.get("id"), "to": to}

@@ -609,10 +609,11 @@ import v1 as _v1
 _v1.init(); _v1._bg_refresh()
 app.include_router(_v1.router)
 
-# ---- HomeWorth phase 1 (sample equity digest; no paid valuation calls) ----
+# ---- HomeWorth (sample digest by default; live APIs when keys are set) ----
 import homeworth as _hw
 _hw.init_db(DB_PATH)
 app.include_router(_hw.router)
+app.include_router(_hw.admin_router)
 
 @app.middleware("http")
 async def _guard_admin_apis(request, call_next):

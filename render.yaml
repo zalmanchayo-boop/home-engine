@@ -20,6 +20,20 @@ services:
         sync: false
       - key: GOOGLE_MAPS_API_KEY
         sync: false  # browser key, HTTP-referrer restricted
+      - key: RENTCAST_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: HOMEWORTH_FROM_EMAIL
+        sync: false
+      - key: HOMEWORTH_REPLY_TO
+        value: zchayo@mfmbankers.com
+      - key: HOMEWORTH_BASE_URL
+        value: https://home-engine.onrender.com
+      - key: HOMEWORTH_ADMIN_TOKEN
+        generateValue: true
+      - key: HOMEWORTH_RENTCAST_MONTHLY_BUDGET
+        value: "50"
     disk:
       name: data
       mountPath: /var/data
