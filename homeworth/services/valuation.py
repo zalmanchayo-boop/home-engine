@@ -33,14 +33,16 @@ def valuation_provider(http_get=None):
 
 
 def _with_photo(comp: dict) -> dict:
+    from .photos import enrich_comp_photo
+
     row = dict(comp)
     photo = row.get("photo_src") or row.get("photo_url") or ""
+    if not photo:
+        photo = enrich_comp_photo(row)
     if not photo and google_maps_api_key():
         photo = street_view_url(row.get("address") or "")
     row["photo_url"] = photo
     row["photo_src"] = photo
-    if not row.get("sold_date"):
-        row["sold_date"] = "2026-01-01"
     if not row.get("listing_url"):
         row["listing_url"] = "#"
     if not row.get("source"):
@@ -57,7 +59,14 @@ def comps_for_homeowner(homeowner: dict, *, allow_sample: bool = True) -> list[d
     """
     cached = get_cached_comps(homeowner["property_key"])
     if cached:
-        return [_with_photo(item) for item in cached]
+        enriched = [_with_photo(item) for item in cached]
+        try:
+            from ..store import update_cached_comp_photos
+
+            update_cached_comp_photos(homeowner["property_key"], enriched)
+        except Exception:
+            pass
+        return enriched
     if allow_sample:
         return nearby_sales(homeowner.get("zip") or "", homeowner)
     return []

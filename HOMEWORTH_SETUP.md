@@ -28,7 +28,11 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 ## Admin and Bigin
 
 - Admin UI: `/admin/homeworth`
+- Public opt-in: `/start`
+- Personal invite: `/start/<token>`
 - Upsert: `POST /api/homeworth/homeowners/upsert`
+- Intro contacts: `POST /api/homeworth/intro/contacts`
+- Intro send: `POST /api/homeworth/intro/send` with `{"homeowner_id": 1, "dry_run": true}`
 - Events: `GET /api/homeworth/events?since=<iso>&unsynced=1`
 - Mark synced: `POST /api/homeworth/events/mark-synced` with `{"ids":[1,2]}`
 - Send: `POST /api/homeworth/digests/send` with `{"dry_run": true}` and optional `homeowner_id` or `month_key`
@@ -40,6 +44,14 @@ Pass `Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN`.
 Each homeowner is assigned a loan officer. Existing rows default to Zalman Chayo (`zchayo@mfmbankers.com`, NMLS `#1775411`). Assign with `loan_officer_id` or `loan_officer_email` on `/admin/homeworth`, CSV import, or `POST /api/homeworth/homeowners/upsert`.
 
 When a homeowner opens `/d/<token>` or takes a key action, HomeWorth emails that loan officer a short note. A 15-minute cooldown keeps one browsing session to one email. Asking the advisor or requesting an expert opinion still sends immediately.
+
+Preview the five introductory opt-in emails:
+
+- `/admin/homeworth/intro-email-preview/1`
+- `/admin/homeworth/intro-email-preview/2`
+- `/admin/homeworth/intro-email-preview/3`
+- `/admin/homeworth/intro-email-preview/4`
+- `/admin/homeworth/intro-email-preview/5`
 
 Preview the three loan-officer emails before turning Resend on:
 

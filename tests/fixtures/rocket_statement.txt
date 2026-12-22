@@ -1,0 +1,23 @@
+Mortgage Loan statement
+Loan number
+0001112223
+Property address
+100 SAMPLE ROAD
+OCALA, FL 34471
+Statement date
+12/11/2026
+Amount due
+$1,271.35
+Account information
+Interest bearing principal balance: $141,000.92
+Interest rate 4.375%
+Escrow balance: $4,427.68
+Explanation of amount due
+Principal: $254.08
+Interest: $514.07
+Escrow amount:
+Taxes: $309.95
+Insurance: $193.25
+Regular monthly payment: $1,271.35
+Total amount due: $1,271.35
+Rocket Mortgage

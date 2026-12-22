@@ -359,6 +359,27 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 .calc-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 12px 0; }}
 .calc-grid b {{ display: block; font-family: var(--display); font-size: 24px; color: var(--navy); }}
 
+.start-shell {{ padding-top: 12px; }}
+.start-hero, .start-card {{
+  background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+  padding: 28px 18px 22px; margin: 0 0 14px; text-align: center;
+}}
+.start-hero h1, .start-card h1 {{
+  font-family: var(--sans); font-weight: 700; letter-spacing: -0.04em;
+  font-size: clamp(42px, 12vw, 58px); margin: 0 0 22px; color: var(--navy);
+}}
+.start-choice {{ margin: 0 0 10px; }}
+.start-form {{ display: grid; gap: 12px; text-align: left; }}
+.start-form label {{ display: grid; gap: 6px; font-weight: 700; color: var(--navy); font-size: 15px; }}
+.start-form input {{
+  min-height: 56px; border: 1px solid var(--line-strong); border-radius: 16px;
+  padding: 12px 14px; background: var(--paper); font-size: 16px; width: 100%;
+}}
+.upload-drop {{
+  border: 1px dashed var(--line-strong); border-radius: 18px; padding: 18px 14px;
+  background: var(--paper);
+}}
+
 .admin-form {{
   display: grid; gap: 10px; margin: 12px 0 8px;
 }}

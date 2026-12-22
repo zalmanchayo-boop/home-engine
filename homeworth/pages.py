@@ -249,7 +249,7 @@ def _comp_photo_html(sale: dict, *, asset_base: str, width: int, height: int) ->
     if not src:
         return (
             f'<div style="width:{width}px;height:{height}px;border-radius:12px;background:#f1ede2;'
-            f'color:#465660;font-size:12px;line-height:{height}px;text-align:center;">Photo unavailable</div>'
+            f'color:#465660;font-size:12px;line-height:{height}px;text-align:center;">Nearby sale</div>'
         )
     return (
         f'<img src="{esc(src)}" alt="{esc(sale["address"])}" width="{width}" height="{height}" '
@@ -274,7 +274,7 @@ def email_inner(
     sales = sales if sales is not None else comps_for_homeowner(homeowner, allow_sample=True)
     sale_rows = []
     for sale in sales[:3]:
-        sold = sold_month_label(sale["sold_date"]) if sale.get("sold_date") else "Recently"
+        sold = sold_month_label(sale["sold_date"]) if sale.get("sold_date") else ""
         sale_rows.append(
             f"""<tr>
       <td style="padding:12px 0;border-bottom:1px solid {colors["line"]};">
@@ -289,7 +289,7 @@ def email_inner(
               <div style="font-size:12px;color:{colors["muted"]};">{esc(sale.get("neighborhood") or "")} · {esc(sale.get("city") or "")}</div>
               <div style="font-size:12px;color:{colors["muted"]};">{esc(_comp_facts(sale))}</div>
               <div style="margin-top:6px;">
-                <span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">Sold {esc(sold)}</span>
+                {f'<span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">Sold {esc(sold)}</span>' if sold else ""}
                 <a href="{esc(sale.get("listing_url") or "#")}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">{esc(sale.get("source") or "listing")}</a>
               </div>
             </td>
@@ -432,7 +432,7 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
         img = (
             f'<img src="{esc(photo)}" alt="{esc(sale["address"])}" width="280" height="168">'
             if photo
-            else '<div class="comp-fallback">Photo unavailable</div>'
+            else '<div class="comp-fallback">Nearby sale</div>'
         )
         dist = (
             f"{sale['distance_miles']} mi"
@@ -440,12 +440,13 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
             else (sale.get("neighborhood") or "")
         )
         sold = sale.get("sold_date") or ""
-        sold_label = sold_month_label(sold) if sold and len(sold) >= 7 else "Recently"
+        sold_label = sold_month_label(sold) if sold else ""
+        sold_html = f'<span class="sold-pill">Sold {esc(sold_label)}</span>' if sold_label else ""
         cards.append(
             f"""<a class="comp-card" href="{esc(sale.get("listing_url") or "#")}" target="_blank" rel="noopener noreferrer">
   {img}
   <div class="comp-body">
-    <span class="sold-pill">Sold {esc(sold_label)}</span>
+    {sold_html}
     <b>{esc(money(sale.get("sold_price") or 0))}</b>
     <span class="comp-addr">{esc(sale.get("address") or "")}</span>
     <span class="fine">{esc(_comp_facts(sale))}</span>
@@ -518,7 +519,7 @@ def page_dashboard(report: dict) -> str:
   <section class="hero-card" id="hero">
     <p class="hero-kicker">The estimated value of your home is</p>
     <p class="hero-value" data-k="value">{_slot(binds, "value")}</p>
-    <p class="gain-badge" data-k="gainBadge">{_slot(binds, "gainBadge")}</p>
+    {f'<p class="gain-badge" data-k="gainBadge">{_slot(binds, "gainBadge")}</p>' if binds.get("gainBadge") else ""}
     <button type="button" class="btn ghost" id="open-tune">Tune value</button>
     <div class="chart-wrap">
       <svg id="value-chart" viewBox="0 0 360 180" role="img" aria-label="Estimated value history"></svg>
@@ -652,6 +653,167 @@ def page_dashboard(report: dict) -> str:
 </div>"""
     title = f"{BRAND['product_name']} · {homeowner['address']}"
     return document(title, body, scripts=("dashboard.js",))
+
+
+def intro_email_inner(homeowner: dict, start_href: str, touch: dict) -> str:
+    colors = BRAND["colors"]
+    advisor = officer_for_homeowner(homeowner)
+    serif = BRAND["fonts"]["display_stack"].replace('"', "'")
+    sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
+    first = homeowner.get("first_name") or "there"
+    return f"""<div class="mail">
+<table role="presentation" width="100%" style="width:100%;background:{colors["paper"]};border-collapse:collapse;">
+  <tr><td style="background:{colors["navy"]};padding:22px 24px;text-align:center;">
+    <div style="font-family:{serif};font-weight:400;font-size:32px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;">{esc(BRAND["product_name"])}</div>
+  </td></tr>
+  <tr><td style="padding:36px 24px 12px;background:{colors["navy"]};text-align:center;color:{colors["paper"]};">
+    <p style="margin:0 0 10px;font-family:{sans};font-size:14px;color:{colors["gold_soft"]};">Hi {esc(first)}</p>
+    <h1 style="font-family:{serif};font-weight:400;font-size:42px;line-height:1.02;letter-spacing:-.03em;margin:0;color:{colors["paper"]};">{esc(touch["headline"])}</h1>
+    <p style="margin:16px 0 0;font-family:{sans};font-size:16px;color:{colors["gold_soft"]};">{esc(touch["line"])}</p>
+    <div style="margin-top:22px;">
+      <a class="cta" href="{esc(start_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:18px;padding:16px 28px;border-radius:999px;">See your home's value</a>
+    </div>
+  </td></tr>
+  <tr><td style="padding:22px 24px;background:{colors["paper"]};" data-region="advisor">
+    <table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border:1px solid {colors["line"]};border-radius:18px;">
+      <tr><td style="padding:16px 18px;font-family:{sans};">
+        <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
+        <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
+        <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
+        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["phone_display"])}</div>
+      </td></tr>
+    </table>
+    <span data-region-end="advisor"></span>
+  </td></tr>
+  <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
+    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">{esc(BRAND["compliance"]["body"])}</p>
+    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
+      {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
+      {esc(advisor["company"])}, NMLS #{esc(advisor["company_nmls"])}<br>
+      {esc(advisor["equal_housing"])}
+    </p>
+    <span data-region-end="compliance"></span>
+  </td></tr>
+</table>
+</div>"""
+
+
+def page_intro_preview(homeowner: dict, touch_number: int, html: str) -> str:
+    body = f"""{_header(eyebrow="Intro email")}
+<main class="wrap">
+  <div class="preview-bar">
+    <div>
+      <p class="eyebrow">Touch {esc(touch_number)} of 5</p>
+      <h1 style="font-size:40px">See your home's value</h1>
+    </div>
+  </div>
+  <div class="stage"><div class="frame desk" id="frame">{html}</div></div>
+</main>"""
+    return document(f"{BRAND['product_name']} · intro touch {touch_number}", body)
+
+
+def page_start(homeowner: dict | None = None) -> str:
+    advisor = officer_for_homeowner(homeowner)
+    token = (homeowner or {}).get("token") or ""
+    boot = json.dumps(
+        {
+            "token": token,
+            "name": full_name(homeowner) if homeowner else "",
+            "email": (homeowner or {}).get("email") or "",
+            "address": (homeowner or {}).get("address") or "",
+            "city": (homeowner or {}).get("city") or "",
+            "state": (homeowner or {}).get("state") or "",
+            "zip": (homeowner or {}).get("zip") or "",
+            "fullAddress": full_address(homeowner) if homeowner and homeowner.get("address") else "",
+        }
+    ).replace("<", "\\u003c")
+    body = f"""<div class="digest-shell">
+<label id="hw-haptic-label" class="hw-haptic" aria-hidden="true"><input id="hw-haptic-switch" type="checkbox" switch tabindex="-1" aria-hidden="true"></label>
+<main class="digest start-shell">
+  <header class="digest-top">
+    <a class="digest-brand" href="/start">{_mark(28)} <span>{esc(BRAND["product_name"])}</span></a>
+  </header>
+
+  <section class="start-hero" id="step-home">
+    <h1>See your home's value</h1>
+    <button type="button" class="btn wide start-choice" data-step="manual">Enter loan details</button>
+    <button type="button" class="btn secondary wide start-choice" data-step="upload">Upload statement</button>
+  </section>
+
+  <section class="start-card" id="step-manual" hidden>
+    <h1>See your home's value</h1>
+    <form id="manual-form" class="start-form">
+      <label>Property address
+        <input name="full_address" autocomplete="street-address" required placeholder="123 Main St, City, ST 00000">
+      </label>
+      <label>Current loan balance
+        <input name="mortgage_balance" inputmode="decimal" required placeholder="$">
+      </label>
+      <label>Interest rate
+        <input name="rate" inputmode="decimal" required placeholder="%">
+      </label>
+      <label>Monthly principal &amp; interest <span class="fine">optional</span>
+        <input name="monthly_pi" inputmode="decimal" placeholder="$">
+      </label>
+      <label>Name
+        <input name="name" autocomplete="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" autocomplete="email" required>
+      </label>
+      <button type="button" class="btn wide" id="manual-continue">Continue</button>
+    </form>
+  </section>
+
+  <section class="start-card" id="step-upload" hidden>
+    <h1>Upload your statement</h1>
+    <form id="upload-form" class="start-form">
+      <label class="upload-drop">PDF or photo
+        <input id="statement-file" type="file" name="file" accept=".pdf,image/*" required>
+      </label>
+      <button type="submit" class="btn wide">Read statement</button>
+    </form>
+    <p class="fine" id="upload-status"></p>
+    <button type="button" class="btn secondary wide" data-step="manual">Enter details instead</button>
+  </section>
+
+  <section class="start-card" id="step-confirm" hidden>
+    <h1>Looks right?</h1>
+    <form id="confirm-form" class="start-form">
+      <label>Property address
+        <input name="full_address" required>
+      </label>
+      <label>Current loan balance
+        <input name="mortgage_balance" inputmode="decimal" required>
+      </label>
+      <label>Interest rate
+        <input name="rate" inputmode="decimal" required>
+      </label>
+      <label>Monthly principal &amp; interest
+        <input name="monthly_pi" inputmode="decimal">
+      </label>
+      <label>Name
+        <input name="name" required>
+      </label>
+      <label>Email
+        <input type="email" name="email" required>
+      </label>
+      <button type="submit" class="btn wide">See my home's value</button>
+    </form>
+    <p class="fine" id="confirm-status"></p>
+  </section>
+
+  <footer class="legal digest-legal" data-region="compliance">
+    <p>{esc(advisor["name"])} · NMLS #{esc(advisor["nmls"])}</p>
+    <p>{esc(advisor["company"])} · NMLS #{esc(advisor["company_nmls"])}</p>
+    <p class="ehl">{_equal_housing()} {esc(advisor["equal_housing"])}</p>
+    <p>{esc(BRAND["compliance"]["body"])}</p>
+    <span data-region-end="compliance"></span>
+  </footer>
+  <script type="application/json" id="hw-start-boot">{boot}</script>
+</main>
+</div>"""
+    return document(f"{BRAND['product_name']} · See your home's value", body, scripts=("start.js",))
 
 
 def page_not_found() -> str:

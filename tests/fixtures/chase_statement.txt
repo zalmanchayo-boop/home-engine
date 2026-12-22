@@ -1,0 +1,7 @@
+Chase Mortgage Statement
+Property Address: 88 Market Street, Brooklyn, NY 11215
+Unpaid Principal Balance: $412,550.10
+Interest Rate: 6.125%
+Principal and Interest: $2,508.44
+Escrow Payment: $910.12
+Total Monthly Payment: $3,418.56
