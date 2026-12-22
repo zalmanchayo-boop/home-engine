@@ -272,6 +272,9 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 .refi-card b {{ font-size: 22px; color: var(--navy); }}
 .refi-rate {{ display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }}
 .refi-card .tile-more {{ display: block; line-height: 1.25; }}
+.refi-asof {{ margin: 12px 0 0; text-align: center; }}
+.pulse-stats {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 12px 0; }}
+.pulse-stats b {{ display: block; font-family: var(--display); font-size: 24px; color: var(--navy); }}
 
 .cash-nav {{ display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; align-items: center; }}
 .cash-arrow {{

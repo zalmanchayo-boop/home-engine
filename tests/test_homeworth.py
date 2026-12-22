@@ -348,7 +348,7 @@ class PageTests(unittest.TestCase):
 
         cta = self.client.post(f"/api/hw/{token}/cta", json={"intent": "ask_question"})
         self.assertEqual(cta.status_code, 200)
-        self.assertIn("Nothing was emailed or texted", cta.json()["message"])
+        self.assertIn("will follow up", cta.json()["message"])
         bad = self.client.post(f"/api/hw/{token}/cta", json={"intent": "buy_now"})
         self.assertEqual(bad.status_code, 400)
 
@@ -363,7 +363,8 @@ class PageTests(unittest.TestCase):
     def test_unknown_token_is_a_not_found_page(self):
         missing = self.client.get("/d/not-a-homeowner")
         self.assertEqual(missing.status_code, 404)
-        self.assertIn("not in the sample", missing.text)
+        self.assertIn("This report link is not available", missing.text)
+        self.assertNotIn("/digest-demo", missing.text)
         self.assertEqual(self.client.get("/api/hw/report/not-a-homeowner").status_code, 404)
 
     def test_value_tune_updates_equity_without_another_pull(self):

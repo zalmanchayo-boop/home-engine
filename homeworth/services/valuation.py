@@ -44,7 +44,7 @@ def _with_photo(comp: dict) -> dict:
         row["photo_url"] = ""
         row["photo_src"] = ""
     row = apply_cached_listing_meta(row)
-    row["listing_url"] = client_listing_url(row) or "#"
+    row["listing_url"] = client_listing_url(row)
     if not row.get("source"):
         row["source"] = "RentCast"
     if row.get("neighborhood") in (None, ""):

@@ -15,6 +15,7 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete in the browser. |
 | `GOOGLE_STREET_VIEW_API_KEY` | Unused for HomeWorth comps. Comp photos come from Realtor.com MLS listing images, then a tight zoom-19 aerial of the lot. |
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
+| `HOMEWORTH_RENTCAST_MARKET_STATS` | Optional. Set to `1` to fetch RentCast ZIP market stats at most once per ZIP per 30 days. Off by default so a new homeowner still uses one AVM request. |
 | `LO_INSTANT_ALERT_COOLDOWN_MINUTES` | Minutes before the same homeowner can trigger another instant loan-officer email. Defaults to `15`. `ask_advisor` and `expert_opinion_requested` still send immediately. |
 
 Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when `HOMEWORTH_ADMIN_TOKEN` is unset.
@@ -25,6 +26,8 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 - Opening `/d/<token>` checks SQLite for `property_id + YYYY-MM`. A live pull happens at most once per property per month.
 - Tune Value, refresh, and later opens that month reuse the cache.
 - `api_usage_log` records each RentCast attempt so monthly spend is visible on `/admin/homeworth`.
+- ZIP market pulse uses cached nearby sales from that monthly AVM. Optional market-stat calls are cached 30 days per ZIP.
+- Refinance cards use Freddie Mac PMMS weekly averages from public FRED CSVs, cached in SQLite for 24 hours, with the last cache or on-file settings if the feed is down.
 
 ## Admin and Bigin
 

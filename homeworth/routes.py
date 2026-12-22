@@ -15,7 +15,10 @@ from .pages import page_dashboard, page_email, page_hub, page_not_found, page_st
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
 from .services.lo_alerts import schedule_instant_alert
+from .services.loan_officers import officer_for_homeowner
+from .services.market import zip_pulse
 from .services.optin import complete_optin
+from .services.rates import dashboard_settings
 from .services.statement import parse_statement_bytes
 from .services.valuation import comps_for_homeowner, valuation_provider
 from .store import (
@@ -103,10 +106,13 @@ def _load(token: str, assumptions=None):
         homeowner,
         valuation,
         cache_hit=valuation.cache_hit,
-        settings=v1.get_settings(),
+        settings=dashboard_settings(v1.get_settings()),
         assumptions=assumptions,
     )
-    report["comps"] = comps_for_homeowner(homeowner, allow_sample=True)
+    comps = comps_for_homeowner(homeowner, allow_sample=True)
+    report["comps"] = comps
+    report["pulse"] = zip_pulse(homeowner, valuation, comps)
+    report["binds"]["zipPulse"] = report["pulse"]["headline"]
     return homeowner, report
 
 
@@ -439,7 +445,8 @@ async def cta(token: str, request: Request):
         payload={"detail": INTENT_DETAIL.get(intent, intent)},
     )
     schedule_instant_alert(homeowner, "cta_click", intent)
-    message = cta_message(intent, homeowner["first_name"])
+    advisor = officer_for_homeowner(homeowner)
+    message = cta_message(intent, homeowner["first_name"], advisor.get("first_name") or "Zalman")
     return {"ok": True, "intent": intent, "message": message}
 
 

@@ -79,7 +79,17 @@ def normalize_comp(raw: dict, *, fallback_date: str = "") -> dict:
     if city_bits[2]:
         city = f"{city} {city_bits[2]}".strip()
     sold_date, sold_date_source = _sold_date_from_raw(raw, fallback_date=fallback_date)
+    listed_date = _iso_date(raw.get("listedDate") or raw.get("listed_date"))
+    days_on_market = raw.get("daysOnMarket", raw.get("days_on_market"))
+    if days_on_market in (None, "") and listed_date and sold_date:
+        try:
+            days_on_market = (
+                datetime.strptime(sold_date[:10], "%Y-%m-%d") - datetime.strptime(listed_date[:10], "%Y-%m-%d")
+            ).days
+        except ValueError:
+            days_on_market = None
     photo = raw.get("photo_url") or raw.get("photoUrl") or ""
+    status = str(raw.get("listing_status") or raw.get("status") or "").strip()
     return {
         "address": address,
         "city": city or (raw.get("city") or ""),
@@ -87,6 +97,9 @@ def normalize_comp(raw: dict, *, fallback_date: str = "") -> dict:
         "sold_price": float(raw.get("price") or raw.get("sold_price") or 0),
         "sold_date": sold_date,
         "sold_date_source": sold_date_source,
+        "listed_date": listed_date,
+        "days_on_market": days_on_market,
+        "listing_status": status,
         "beds": raw.get("bedrooms", raw.get("beds")),
         "baths": raw.get("bathrooms", raw.get("baths")),
         "sqft": raw.get("squareFootage", raw.get("sqft")),

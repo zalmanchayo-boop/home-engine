@@ -212,6 +212,16 @@ def init_db(path: str | Path) -> None:
                 ON lo_notification_log(loan_officer_id, homeowner_id, kind, ts DESC);
             CREATE INDEX IF NOT EXISTS idx_lo_notification_period
                 ON lo_notification_log(loan_officer_id, kind, period_key);
+            CREATE TABLE IF NOT EXISTS hw_rate_cache (
+                cache_key TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                fetched_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS hw_zip_markets (
+                zip TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                fetched_at REAL NOT NULL
+            );
             """
         )
         _ensure_column(con, "hw_engagement", "synced", "INTEGER NOT NULL DEFAULT 0")
@@ -223,6 +233,9 @@ def init_db(path: str | Path) -> None:
         _ensure_column(con, "hw_homeowners", "escrow_monthly", "REAL")
         _ensure_column(con, "hw_homeowners", "opted_in_at", "REAL")
         _ensure_column(con, "hw_comps", "sold_date_source", "TEXT")
+        _ensure_column(con, "hw_comps", "listed_date", "TEXT")
+        _ensure_column(con, "hw_comps", "days_on_market", "REAL")
+        _ensure_column(con, "hw_comps", "listing_status", "TEXT")
         con.execute(
             """
             CREATE TABLE IF NOT EXISTS intro_sends (
@@ -265,6 +278,84 @@ def db_path() -> Path:
     if _db_path is None:
         raise RuntimeError("HomeWorth store is not initialized")
     return _db_path
+
+
+def get_rate_cache(cache_key: str) -> dict[str, Any] | None:
+    if _db_path is None:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT payload, fetched_at FROM hw_rate_cache WHERE cache_key = ?",
+            (cache_key,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row:
+        return None
+    payload = _decode_payload(row["payload"])
+    if not isinstance(payload, dict):
+        return None
+    payload["fetched_at"] = float(row["fetched_at"] or payload.get("fetched_at") or 0)
+    return payload
+
+
+def save_rate_cache(cache_key: str, payload: dict[str, Any]) -> None:
+    if _db_path is None:
+        return
+    con = _connect()
+    try:
+        con.execute(
+            """
+            INSERT OR REPLACE INTO hw_rate_cache (cache_key, payload, fetched_at)
+            VALUES (?, ?, ?)
+            """,
+            (cache_key, json.dumps(payload), float(payload.get("fetched_at") or time.time())),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def get_zip_market(zip_code: str) -> dict[str, Any] | None:
+    if _db_path is None or not zip_code:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT payload, fetched_at FROM hw_zip_markets WHERE zip = ?",
+            (str(zip_code),),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row:
+        return None
+    payload = _decode_payload(row["payload"])
+    if not isinstance(payload, dict):
+        return None
+    payload["fetched_at"] = float(row["fetched_at"] or payload.get("fetched_at") or 0)
+    return payload
+
+
+def save_zip_market(zip_code: str, payload: dict[str, Any]) -> None:
+    if _db_path is None or not zip_code:
+        return
+    con = _connect()
+    try:
+        con.execute(
+            """
+            INSERT OR REPLACE INTO hw_zip_markets (zip, payload, fetched_at)
+            VALUES (?, ?, ?)
+            """,
+            (str(zip_code), json.dumps(payload), float(payload.get("fetched_at") or time.time())),
+        )
+        con.commit()
+    finally:
+        con.close()
 
 
 def month_key(when: date | datetime | None = None) -> str:
@@ -315,8 +406,9 @@ def save_comps(property_key: str, year_month: str, comps: list[dict]) -> None:
                 INSERT INTO hw_comps (
                     property_key, year_month, idx, address, city, neighborhood,
                     sold_price, sold_date, beds, baths, sqft, distance_miles,
-                    photo_url, listing_url, source, lat, lon, sold_date_source
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    photo_url, listing_url, source, lat, lon, sold_date_source,
+                    listed_date, days_on_market, listing_status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     property_key,
@@ -337,6 +429,9 @@ def save_comps(property_key: str, year_month: str, comps: list[dict]) -> None:
                     comp.get("lat"),
                     comp.get("lon"),
                     comp.get("sold_date_source") or "",
+                    comp.get("listed_date") or "",
+                    comp.get("days_on_market"),
+                    comp.get("listing_status") or "",
                 ),
             )
         con.commit()
@@ -362,6 +457,46 @@ def update_cached_comp_photos(property_key: str, comps: list[dict], *, when: dat
         con.commit()
     finally:
         con.close()
+
+
+def get_cached_comps_for_zip(zip_code: str, *, when: date | datetime | None = None) -> list[dict[str, Any]]:
+    zip_code = str(zip_code or "").strip()
+    if not zip_code:
+        return []
+    ym = month_key(when)
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT c.* FROM hw_comps c
+            JOIN hw_homeowners h ON h.property_key = c.property_key
+            WHERE h.zip = ? AND c.year_month = ? AND h.active = 1
+            ORDER BY c.property_key, c.idx
+            """,
+            (zip_code, ym),
+        ).fetchall()
+    finally:
+        con.close()
+    comps = []
+    seen: set[str] = set()
+    for row in rows:
+        address = (row["address"] or "").strip().lower()
+        if address and address in seen:
+            continue
+        if address:
+            seen.add(address)
+        comps.append(
+            {
+                "address": row["address"] or "",
+                "sold_price": float(row["sold_price"] or 0),
+                "sold_date": row["sold_date"] or "",
+                "sqft": row["sqft"],
+                "listed_date": (row["listed_date"] if "listed_date" in row.keys() else "") or "",
+                "days_on_market": row["days_on_market"] if "days_on_market" in row.keys() else None,
+                "listing_status": (row["listing_status"] if "listing_status" in row.keys() else "") or "",
+            }
+        )
+    return comps
 
 
 def get_cached_comps(property_key: str, *, when: date | datetime | None = None) -> list[dict[str, Any]]:
@@ -406,6 +541,9 @@ def get_cached_comps(property_key: str, *, when: date | datetime | None = None) 
                 "source": source,
                 "lat": row["lat"],
                 "lon": row["lon"],
+                "listed_date": (row["listed_date"] if "listed_date" in row.keys() else "") or "",
+                "days_on_market": row["days_on_market"] if "days_on_market" in row.keys() else None,
+                "listing_status": (row["listing_status"] if "listing_status" in row.keys() else "") or "",
             }
         )
     return comps
@@ -1110,6 +1248,8 @@ def _loan_officer_from_row(row: sqlite3.Row) -> dict[str, Any]:
 def _seed_default_loan_officer() -> dict[str, Any]:
     existing = get_loan_officer_by_email(DEFAULT_LOAN_OFFICER["email"])
     if existing:
+        if not str(existing.get("phone") or "").strip():
+            return save_loan_officer({**existing, "phone": DEFAULT_LOAN_OFFICER["phone"]})
         return existing
     return save_loan_officer(dict(DEFAULT_LOAN_OFFICER))
 
@@ -1471,6 +1611,8 @@ def reset_tables() -> None:
         con.execute("DELETE FROM digest_sends")
         con.execute("DELETE FROM lo_notification_log")
         con.execute("DELETE FROM intro_sends")
+        con.execute("DELETE FROM hw_rate_cache")
+        con.execute("DELETE FROM hw_zip_markets")
         con.execute(
             "DELETE FROM hw_homeowners WHERE scenario IN ('imported', 'prospect', 'optin') OR scenario IS NULL"
         )
@@ -1480,12 +1622,13 @@ def reset_tables() -> None:
             """
             UPDATE loan_officers SET
                 name = ?,
+                phone = ?,
                 instant_alerts_enabled = 1,
                 daily_recap_enabled = 1,
                 weekly_recap_enabled = 1
             WHERE lower(email) = lower(?)
             """,
-            (DEFAULT_LOAN_OFFICER["name"], default_email),
+            (DEFAULT_LOAN_OFFICER["name"], DEFAULT_LOAN_OFFICER["phone"], default_email),
         )
         con.commit()
     finally:
