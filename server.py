@@ -614,6 +614,8 @@ import homeworth as _hw
 _hw.init_db(DB_PATH)
 app.include_router(_hw.router)
 app.include_router(_hw.admin_router)
+from homeworth.services.scheduler import start_scheduler as _hw_start_scheduler
+_hw_start_scheduler()
 
 @app.middleware("http")
 async def _guard_admin_apis(request, call_next):

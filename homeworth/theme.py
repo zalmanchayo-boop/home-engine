@@ -166,6 +166,7 @@ input[type=range] {{ width: 100%; accent-color: var(--accent); }}
 .ehl {{ display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: 8px 0 0; }}
 footer.legal {{ margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.5; }}
 footer.legal p {{ margin: 0 0 6px; }}
+.wrap footer.legal {{ margin-top: 28px; }}
 
 .panel {{ padding: 16px 18px 8px; margin: 18px 0; }}
 .panel h2 {{ margin-bottom: 4px; }}

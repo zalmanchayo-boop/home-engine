@@ -12,7 +12,8 @@ import v1
 from .brand import BRAND, cta_message
 from .config import base_url
 from .fmt import money, rate
-from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start
+from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start, page_unsubscribe
+from .services.suppression import resubscribe, suppress_by_token
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
 from .services.address_suggest import suggest_addresses
@@ -239,6 +240,49 @@ def email_preview(token: str, request: Request):
     href = base + f"/d/{token}?src=email"
     sales = comps_for_homeowner(homeowner, allow_sample=True)
     return HTMLResponse(page_email(homeowner, href, _month_label(), asset_base=base, sales=sales))
+
+
+def _unsubscribe_homeowner(token: str):
+    if not TOKEN_RE.fullmatch(token or ""):
+        return None
+    from .store import get_homeowner_record
+
+    return get_homeowner_record(token)
+
+
+@router.get("/unsubscribe/{token}", response_class=HTMLResponse)
+def unsubscribe_get(token: str):
+    homeowner = _unsubscribe_homeowner(token)
+    if homeowner is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    saved = homeowner if homeowner.get("email_suppressed") else (suppress_by_token(token, "unsubscribed") or homeowner)
+    return HTMLResponse(page_unsubscribe(saved))
+
+
+@router.post("/unsubscribe/{token}")
+async def unsubscribe_post(token: str, request: Request):
+    homeowner = _unsubscribe_homeowner(token)
+    if homeowner is None:
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    if not homeowner.get("email_suppressed"):
+        suppress_by_token(token, "unsubscribed")
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
+        saved = _unsubscribe_homeowner(token) or homeowner
+        return HTMLResponse(page_unsubscribe(saved))
+    return JSONResponse({"ok": True, "unsubscribed": True})
+
+
+@router.post("/unsubscribe/{token}/resubscribe", response_class=HTMLResponse)
+def unsubscribe_resubscribe(token: str):
+    homeowner = _unsubscribe_homeowner(token)
+    if homeowner is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    reason = (homeowner.get("suppressed_reason") or "").strip()
+    if homeowner.get("email_suppressed") and reason in {"bounce", "complaint"}:
+        return HTMLResponse(page_unsubscribe(homeowner))
+    saved = resubscribe(token=token) or homeowner
+    return HTMLResponse(page_unsubscribe(saved, resubscribed=True))
 
 
 @router.get("/start", response_class=HTMLResponse)

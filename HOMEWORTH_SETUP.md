@@ -17,6 +17,8 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
 | `HOMEWORTH_RENTCAST_MARKET_STATS` | Optional. Set to `1` to fetch RentCast ZIP market stats at most once per ZIP per 30 days. Off by default so a new homeowner still uses one AVM request. |
 | `LO_INSTANT_ALERT_COOLDOWN_MINUTES` | Minutes before the same homeowner can trigger another instant loan-officer email. Defaults to `15`. `ask_advisor` and `expert_opinion_requested` still send immediately. |
+| `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for `POST /api/homeworth/webhooks/resend`. When set, invalid signatures are rejected. |
+| `HOMEWORTH_AUTO_SCHEDULER` | Set to `true` to run due HomeWorth jobs in-process every 15 minutes. Defaults to off. |
 
 Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when `HOMEWORTH_ADMIN_TOKEN` is unset.
 
@@ -42,8 +44,11 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 - Events: `GET /api/homeworth/events?since=<iso>&unsynced=1`
 - Mark synced: `POST /api/homeworth/events/mark-synced` with `{"ids":[1,2]}`
 - Send: `POST /api/homeworth/digests/send` with `{"dry_run": true}` and optional `homeowner_id` or `month_key`
+- Unsubscribe: `GET /unsubscribe/<token>` and one-click `POST /unsubscribe/<token>`
+- Resend webhook: `POST /api/homeworth/webhooks/resend` for `email.bounced` and `email.complained`
+- Cron runner: `POST /api/homeworth/cron/run` with `{"job":"all","dry_run":true}`
 
-Pass `Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN`.
+Pass `Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN` or `X-Admin-Token`.
 
 ## Loan officer alerts and recaps
 
@@ -84,3 +89,5 @@ Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN
 ```
 
 On Render, add two Cron Jobs that `curl` those endpoints. A bot routine can hit the same URLs. Optional JSON fields: `date=YYYY-MM-DD` (daily), `week_ending=YYYY-MM-DD` (weekly), and `loan_officer_id`. Dry-run with `"dry_run": true` to preview without sending. Running the same day or ISO week twice does not double-send.
+
+The in-process scheduler (`HOMEWORTH_AUTO_SCHEDULER=true`) checks every 15 minutes in America/New_York and runs due jobs idempotently: loan-officer daily at/after 8:00 AM, weekly on Mondays at/after 8:15 AM, intro sequence daily at/after 9:00 AM, and monthly digest on the 1st at/after 9:30 AM. You can also `POST /api/homeworth/cron/run`. Completed live runs are stored in SQLite `cron_runs` so restarts never double-send.

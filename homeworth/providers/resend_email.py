@@ -17,6 +17,7 @@ def send_email(
     subject: str,
     html: str,
     text: str | None = None,
+    headers: dict[str, str] | None = None,
     http_post: HttpPost | None = None,
     api_key: str | None = None,
     timeout: float = 20.0,
@@ -33,6 +34,8 @@ def send_email(
     }
     if text:
         payload["text"] = text
+    if headers:
+        payload["headers"] = {str(key): str(value) for key, value in headers.items() if key and value}
     poster = http_post or httpx.post
     response = poster(
         RESEND_URL,

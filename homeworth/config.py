@@ -71,3 +71,11 @@ def lo_alerts_disabled() -> bool:
 
 def lo_alerts_sync() -> bool:
     return env("HOMEWORTH_LO_ALERTS_SYNC").lower() in {"1", "true", "yes"}
+
+
+def resend_webhook_secret() -> str:
+    return env("RESEND_WEBHOOK_SECRET")
+
+
+def auto_scheduler_enabled() -> bool:
+    return env("HOMEWORTH_AUTO_SCHEDULER").lower() in {"1", "true", "yes"}

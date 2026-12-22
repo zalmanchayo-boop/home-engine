@@ -3,22 +3,96 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
+from ..amort import loan_pi, payments_made, walk_balance
 from ..config import base_url
+from ..fmt import money
 from ..providers.resend_email import send_email
 from ..seed import full_address, full_name
 from ..store import (
     get_homeowner_by_id,
     last_digest_send,
+    latest_cached_valuation,
     list_homeowners,
     month_key,
     record_digest_send,
 )
+from .suppression import homeowner_mail_headers, is_suppressed, suppression_skip, unsubscribe_url
 from .valuation import comps_for_homeowner
 
 
 def _month_label(year_month: str) -> str:
     year, month = year_month.split("-")
     return date(int(year), int(month), 1).strftime("%B %Y")
+
+
+def _parse_date(value) -> date | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def illustrated_balance(homeowner: dict, *, as_of: date | None = None) -> float | None:
+    stored = homeowner.get("mortgage_balance")
+    try:
+        if stored not in (None, "") and float(stored) > 0:
+            return float(stored)
+    except (TypeError, ValueError):
+        pass
+    original = float(homeowner.get("loan_amount") or 0)
+    if original <= 0:
+        return None
+    rate = float(homeowner.get("rate") or 6.5)
+    term_years = int(homeowner.get("term_years") or 30)
+    first_payment = _parse_date(homeowner.get("first_payment"))
+    as_of = as_of or date.today()
+    made = payments_made(first_payment, as_of, term_years * 12) if first_payment else 0
+    payment = loan_pi(original, rate, term_years, homeowner.get("credit"))
+    if payment <= 0:
+        return original
+    history = walk_balance(original, rate, payment, made)
+    return float(history.get("balance") or original)
+
+
+def cached_email_teaser(homeowner: dict) -> dict | None:
+    """Personalized teaser from SQLite cache only. Zero RentCast calls."""
+    cached = latest_cached_valuation(homeowner.get("property_key") or "")
+    if not cached or cached.get("value") in (None, ""):
+        return None
+    value = float(cached["value"])
+    if value <= 0:
+        return None
+    balance = illustrated_balance(homeowner)
+    equity = None
+    equity_pct = None
+    if balance is not None:
+        equity = round(value - float(balance), 2)
+        equity_pct = (equity / value) if value else 0
+    if equity is not None and equity_pct is not None and equity_pct >= 0.35 and equity > 0:
+        pct = int(round(equity_pct * 100))
+        return {
+            "kind": "equity",
+            "kicker": "Illustrated equity",
+            "headline": f"About {pct}% of this home is illustrated as equity",
+            "detail": f"Estimated equity {money(equity)} · estimated value {money(value)}",
+            "value": value,
+            "equity": equity,
+            "equity_pct": equity_pct,
+            "year_month": cached.get("year_month"),
+        }
+    return {
+        "kind": "value",
+        "kicker": "Estimated home value",
+        "headline": money(value),
+        "detail": "A cached HomeWorth estimate. Open the report for the full picture.",
+        "value": value,
+        "equity": equity,
+        "equity_pct": equity_pct,
+        "year_month": cached.get("year_month"),
+    }
 
 
 def render_digest_html(homeowner: dict, *, year_month: str | None = None) -> str:
@@ -32,6 +106,8 @@ def render_digest_html(homeowner: dict, *, year_month: str | None = None) -> str
         _month_label(ym),
         asset_base=base_url(),
         sales=comps_for_homeowner(homeowner, allow_sample=True),
+        teaser=cached_email_teaser(homeowner),
+        unsubscribe_href=unsubscribe_url(homeowner),
     )
     return (
         "<!doctype html><html><body style=\"margin:0;background:#f9f7f1;\">"
@@ -51,6 +127,20 @@ def send_monthly_digest(
     homeowner = get_homeowner_by_id(int(homeowner_id))
     if homeowner is None:
         return {"ok": False, "error": "not_found"}
+    if is_suppressed(homeowner):
+        skipped = suppression_skip(homeowner)
+        skipped["month"] = year_month or month_key()
+        if not dry_run:
+            record_digest_send(
+                homeowner_id=homeowner["id"],
+                token=homeowner["token"],
+                email=homeowner["email"],
+                year_month=skipped["month"],
+                status="skipped",
+                dry_run=False,
+                detail="suppressed",
+            )
+        return skipped
     if not homeowner.get("opted_in_at"):
         return {
             "ok": True,
@@ -84,6 +174,7 @@ def send_monthly_digest(
         "subject": subject,
         "html": html,
         "dashboard_url": f"{base_url()}/d/{homeowner['token']}?src=email",
+        "unsubscribe_url": unsubscribe_url(homeowner),
         "rentcast_calls": 0,
     }
     if dry_run:
@@ -102,7 +193,11 @@ def send_monthly_digest(
             to=homeowner["email"],
             subject=subject,
             html=html,
-            text=f"See your { _month_label(ym) } home value: {preview['dashboard_url']}",
+            text=(
+                f"See your { _month_label(ym) } home value: {preview['dashboard_url']}\n"
+                f"Unsubscribe: {preview['unsubscribe_url']}"
+            ),
+            headers=homeowner_mail_headers(homeowner),
             http_post=http_post,
         )
     except Exception as exc:
