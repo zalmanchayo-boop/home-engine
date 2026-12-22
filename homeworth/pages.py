@@ -8,6 +8,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from .brand import BRAND
+from .config import google_maps_api_key
 from .fmt import money
 from .seed import full_address, full_name, get_homeowner, nearby_sales, sold_month_label
 from .services.loan_officers import advisor_lines_for, officer_for_homeowner
@@ -61,7 +62,7 @@ def _equal_housing() -> str:
     )
 
 
-def document(title: str, body: str, *, scripts: tuple[str, ...] = ()) -> str:
+def document(title: str, body: str, *, scripts: tuple[str, ...] = (), extra_head: str = "") -> str:
     fonts = BRAND["fonts"]
     script_tags = "\n".join(f'<script src="/hw-static/{esc(name)}" defer></script>' for name in scripts)
     return f"""<!doctype html>
@@ -75,6 +76,7 @@ def document(title: str, body: str, *, scripts: tuple[str, ...] = ()) -> str:
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{esc(fonts["stylesheet"])}">
 <link rel="stylesheet" href="/hw-static/homeworth.css">
+{extra_head}
 </head>
 <body>
 {body}
@@ -756,8 +758,16 @@ def page_start(homeowner: dict | None = None) -> str:
             "state": (homeowner or {}).get("state") or "",
             "zip": (homeowner or {}).get("zip") or "",
             "fullAddress": full_address(homeowner) if homeowner and homeowner.get("address") else "",
+            "mapsEnabled": bool(google_maps_api_key()),
         }
     ).replace("<", "\\u003c")
+    maps_key = google_maps_api_key()
+    extra_head = ""
+    if maps_key:
+        extra_head = (
+            '<script src="https://maps.googleapis.com/maps/api/js?key='
+            f'{esc(maps_key)}&libraries=places" async defer></script>'
+        )
     body = f"""<div class="digest-shell" id="top">
 <label id="hw-haptic-label" class="hw-haptic" aria-hidden="true"><input id="hw-haptic-switch" type="checkbox" switch tabindex="-1" aria-hidden="true"></label>
 <main class="digest start-shell">
@@ -775,7 +785,10 @@ def page_start(homeowner: dict | None = None) -> str:
     <h1>See your home's value</h1>
     <form id="manual-form" class="start-form">
       <label>Property address
-        <input name="full_address" autocomplete="street-address" required placeholder="123 Main St, City, ST 00000">
+        <span class="hw-address-field">
+          <input id="manual-address" name="full_address" autocomplete="off" autocapitalize="words" spellcheck="false" required placeholder="123 Main St, City, ST 00000" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="manual-address-suggest">
+          <ul id="manual-address-suggest" class="hw-suggest" role="listbox" hidden></ul>
+        </span>
       </label>
       <label>Current loan balance
         <input name="mortgage_balance" inputmode="decimal" required placeholder="$">
@@ -812,7 +825,10 @@ def page_start(homeowner: dict | None = None) -> str:
     <h1>Looks right?</h1>
     <form id="confirm-form" class="start-form">
       <label>Property address
-        <input name="full_address" required>
+        <span class="hw-address-field">
+          <input id="confirm-address" name="full_address" autocomplete="off" autocapitalize="words" spellcheck="false" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="confirm-address-suggest">
+          <ul id="confirm-address-suggest" class="hw-suggest" role="listbox" hidden></ul>
+        </span>
       </label>
       <label>Current loan balance
         <input name="mortgage_balance" inputmode="decimal" required>
@@ -844,7 +860,12 @@ def page_start(homeowner: dict | None = None) -> str:
   <script type="application/json" id="hw-start-boot">{boot}</script>
 </main>
 </div>"""
-    return document(f"{BRAND['product_name']} · See your home's value", body, scripts=("start.js",))
+    return document(
+        f"{BRAND['product_name']} · See your home's value",
+        body,
+        scripts=("start.js",),
+        extra_head=extra_head,
+    )
 
 
 def page_not_found() -> str:

@@ -382,6 +382,44 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
   border: 1px dashed var(--line-strong); border-radius: 18px; padding: 18px 14px;
   background: var(--paper);
 }}
+.hw-address-field {{ position: relative; display: block; }}
+.hw-suggest {{
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 40;
+  margin: 0; padding: 6px 0; list-style: none;
+  background: var(--paper); color: var(--navy);
+  border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(45, 58, 80, 0.14);
+  max-height: min(280px, 50vh); overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}}
+.hw-suggest li {{
+  padding: 12px 14px; min-height: 48px; cursor: pointer;
+  font-family: var(--sans); font-size: 15px; font-weight: 600; line-height: 1.35;
+}}
+.hw-suggest li:hover, .hw-suggest li[aria-selected="true"] {{
+  background: var(--accent-soft); color: var(--accent);
+}}
+.pac-container {{
+  z-index: 10000 !important; margin-top: 6px;
+  border: 1px solid var(--line) !important; border-radius: 16px !important;
+  background: var(--paper) !important;
+  box-shadow: 0 12px 32px rgba(45, 58, 80, 0.14) !important;
+  font-family: var(--sans) !important;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+}}
+.pac-container:after {{ display: none !important; }}
+.pac-item {{
+  padding: 12px 14px !important; min-height: 48px;
+  border-top: 1px solid var(--line) !important;
+  color: var(--navy) !important; font-size: 15px !important;
+  line-height: 1.35 !important; cursor: pointer;
+}}
+.pac-item:first-child {{ border-top: 0 !important; }}
+.pac-item:hover, .pac-item-selected {{ background: var(--accent-soft) !important; }}
+.pac-item-query {{ color: var(--navy) !important; font-size: 15px !important; font-weight: 700; }}
+.pac-matched {{ color: var(--accent) !important; }}
+.pac-icon {{ display: none !important; }}
 
 .admin-form {{
   display: grid; gap: 10px; margin: 12px 0 8px;
