@@ -12,7 +12,8 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `HOMEWORTH_REPLY_TO` | Defaults to `zchayo@mfmbankers.com`. |
 | `HOMEWORTH_BASE_URL` | Defaults to `https://home-engine.onrender.com`. Used for absolute email links and photos. |
 | `HOMEWORTH_ADMIN_TOKEN` | Bearer / query / cookie token for `/admin/homeworth` and `/api/homeworth/*`. |
-| `GOOGLE_MAPS_API_KEY` | Optional Street View photo fallback when a live comp has no listing photo. |
+| `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete in the browser, and as a Street View fallback when `GOOGLE_STREET_VIEW_API_KEY` is unset. |
+| `GOOGLE_STREET_VIEW_API_KEY` | Optional server key for Street View Static + metadata. Comp photos try a public listing image first, then a cached 640x420 front-of-house Street View shot, then a tight zoom-19 aerial of the lot. Enable Street View Static API on the key. A browser referrer-restricted key will not work for server fetches. |
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
 | `LO_INSTANT_ALERT_COOLDOWN_MINUTES` | Minutes before the same homeowner can trigger another instant loan-officer email. Defaults to `15`. `ask_advisor` and `expert_opinion_requested` still send immediately. |
 
@@ -31,6 +32,7 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 - Public opt-in: `/start`
 - Personal invite: `/start/<token>`
 - Upsert: `POST /api/homeworth/homeowners/upsert`
+- Loan officer upsert: `POST /api/homeworth/loan-officers/upsert` with `loan_officer_email` or `loan_officer_id` and `lo_name`
 - Intro contacts: `POST /api/homeworth/intro/contacts`
 - Intro send: `POST /api/homeworth/intro/send` with `{"homeowner_id": 1, "dry_run": true}`
 - Events: `GET /api/homeworth/events?since=<iso>&unsynced=1`
@@ -41,7 +43,7 @@ Pass `Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN`.
 
 ## Loan officer alerts and recaps
 
-Each homeowner is assigned a loan officer. Existing rows default to Zalman Chayo (`zchayo@mfmbankers.com`, NMLS `#1775411`). Assign with `loan_officer_id` or `loan_officer_email` on `/admin/homeworth`, CSV import, or `POST /api/homeworth/homeowners/upsert`.
+Each homeowner is assigned a loan officer. Existing rows default to Zalman Chayo (`zchayo@mfmbankers.com`, NMLS `#1775411`). Assign with `loan_officer_id` or `loan_officer_email` on `/admin/homeworth`, CSV import, or `POST /api/homeworth/homeowners/upsert`. Pass `lo_name` (or `loan_officer_name`) to update the stored display name, including when the officer was first created from an email handle such as `Zalmanchayo`.
 
 When a homeowner opens `/d/<token>` or takes a key action, HomeWorth emails that loan officer a short note. A 15-minute cooldown keeps one browsing session to one email. Asking the advisor or requesting an expert opinion still sends immediately.
 

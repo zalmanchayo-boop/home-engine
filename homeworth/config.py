@@ -20,6 +20,11 @@ def google_maps_api_key() -> str:
     return env("GOOGLE_MAPS_API_KEY")
 
 
+def google_street_view_api_key() -> str:
+    """Server-side Street View key. Prefer a dedicated key, then the Maps key."""
+    return env("GOOGLE_STREET_VIEW_API_KEY") or google_maps_api_key()
+
+
 def resend_api_key() -> str:
     return env("RESEND_API_KEY")
 

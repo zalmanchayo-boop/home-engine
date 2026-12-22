@@ -20,6 +20,8 @@ services:
         sync: false
       - key: GOOGLE_MAPS_API_KEY
         sync: false  # browser key, HTTP-referrer restricted
+      - key: GOOGLE_STREET_VIEW_API_KEY
+        sync: false  # server key for Street View Static + metadata
       - key: RENTCAST_API_KEY
         sync: false
       - key: RESEND_API_KEY

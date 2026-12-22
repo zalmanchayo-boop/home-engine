@@ -222,6 +222,7 @@ def init_db(path: str | Path) -> None:
         _ensure_column(con, "hw_homeowners", "remaining_months", "INTEGER")
         _ensure_column(con, "hw_homeowners", "escrow_monthly", "REAL")
         _ensure_column(con, "hw_homeowners", "opted_in_at", "REAL")
+        _ensure_column(con, "hw_comps", "sold_date_source", "TEXT")
         con.execute(
             """
             CREATE TABLE IF NOT EXISTS intro_sends (
@@ -255,6 +256,9 @@ def init_db(path: str | Path) -> None:
     _assign_default_loan_officer()
     _backfill_opted_in()
     _seed_homeowners()
+    from .services.loan_officers import repair_loan_officer_display_names
+
+    repair_loan_officer_display_names()
 
 
 def db_path() -> Path:
@@ -311,8 +315,8 @@ def save_comps(property_key: str, year_month: str, comps: list[dict]) -> None:
                 INSERT INTO hw_comps (
                     property_key, year_month, idx, address, city, neighborhood,
                     sold_price, sold_date, beds, baths, sqft, distance_miles,
-                    photo_url, listing_url, source, lat, lon
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    photo_url, listing_url, source, lat, lon, sold_date_source
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     property_key,
@@ -332,6 +336,7 @@ def save_comps(property_key: str, year_month: str, comps: list[dict]) -> None:
                     comp.get("source"),
                     comp.get("lat"),
                     comp.get("lon"),
+                    comp.get("sold_date_source") or "",
                 ),
             )
         con.commit()
@@ -376,13 +381,21 @@ def get_cached_comps(property_key: str, *, when: date | datetime | None = None) 
     comps = []
     for row in rows:
         photo = row["photo_url"] or ""
+        source = row["source"] or "RentCast"
+        sold_date = row["sold_date"] or ""
+        sold_date_source = ""
+        if "sold_date_source" in row.keys():
+            sold_date_source = row["sold_date_source"] or ""
+        if not verified_sold_date(source, sold_date, sold_date_source):
+            sold_date = ""
         comps.append(
             {
                 "address": row["address"] or "",
                 "city": row["city"] or "",
                 "neighborhood": row["neighborhood"] or "",
                 "sold_price": float(row["sold_price"] or 0),
-                "sold_date": row["sold_date"] or "",
+                "sold_date": sold_date,
+                "sold_date_source": sold_date_source,
                 "beds": row["beds"],
                 "baths": row["baths"],
                 "sqft": row["sqft"],
@@ -390,12 +403,27 @@ def get_cached_comps(property_key: str, *, when: date | datetime | None = None) 
                 "photo_url": photo,
                 "photo_src": photo,
                 "listing_url": row["listing_url"] or "",
-                "source": row["source"] or "RentCast",
+                "source": source,
                 "lat": row["lat"],
                 "lon": row["lon"],
             }
         )
     return comps
+
+
+VERIFIED_SOLD_DATE_SOURCES = {"rentcast", "sale", "rentcast_sale", "seed", "redfin"}
+
+
+def verified_sold_date(source: str, sold_date: str, sold_date_source: str) -> bool:
+    if not (sold_date or "").strip():
+        return False
+    date_source = (sold_date_source or "").strip().lower()
+    if date_source in VERIFIED_SOLD_DATE_SOURCES:
+        return True
+    # Sample / Redfin seed comps carry a real sold date and are not RentCast cache rows.
+    if (source or "").strip().lower() != "rentcast":
+        return True
+    return False
 
 
 def log_api_usage(
@@ -1451,12 +1479,13 @@ def reset_tables() -> None:
         con.execute(
             """
             UPDATE loan_officers SET
+                name = ?,
                 instant_alerts_enabled = 1,
                 daily_recap_enabled = 1,
                 weekly_recap_enabled = 1
             WHERE lower(email) = lower(?)
             """,
-            (default_email,),
+            (DEFAULT_LOAN_OFFICER["name"], default_email),
         )
         con.commit()
     finally:

@@ -16,7 +16,7 @@ from .services.digest import send_due_digests, send_monthly_digest
 from .services.homeowners import import_homeowners_csv, upsert_homeowner
 from .services.intro import preview_intro, send_intro_touch
 from .services.lo_alerts import preview_email, send_daily_recaps, send_weekly_recaps
-from .services.loan_officers import officer_for_homeowner
+from .services.loan_officers import officer_for_homeowner, upsert_loan_officer
 from .services.optin import upsert_prospect
 from .store import (
     api_usage_summary,
@@ -157,6 +157,13 @@ def _lo_alerts_card() -> str:
   <p class="fine">{esc(officer.get("phone") or "")} · NMLS #{esc(officer.get("nmls") or "")}</p>
   <p class="fine">{esc(officer.get("company") or "")}</p>
   <p class="fine">Alerts: {esc(", ".join(flags) or "Off")}</p>
+  <form class="admin-form" method="post" action="/admin/homeworth/loan-officers">
+    <input type="hidden" name="loan_officer_id" value="{esc(officer["id"])}">
+    <label>Display name <input name="lo_name" value="{esc(officer["name"])}" required></label>
+    <label>Phone <input name="loan_officer_phone" value="{esc(officer.get("phone") or "")}"></label>
+    <label>NMLS <input name="loan_officer_nmls" value="{esc(officer.get("nmls") or "")}"></label>
+    <button class="btn secondary" type="submit">Save loan officer</button>
+  </form>
 </article>"""
         )
     return f"""<section class="panel">
@@ -417,6 +424,47 @@ async def admin_send_batch(request: Request, dry_run: str | None = Form(None)):
     return HTMLResponse(page_admin(msg))
 
 
+@router.post("/admin/homeworth/loan-officers")
+async def admin_edit_loan_officer(request: Request):
+    blocked = _html_gate(request)
+    if blocked:
+        return blocked
+    form = await request.form()
+    try:
+        officer = upsert_loan_officer(
+            {
+                "loan_officer_id": form.get("loan_officer_id"),
+                "lo_name": form.get("lo_name") or form.get("loan_officer_name") or form.get("name"),
+                "loan_officer_phone": form.get("loan_officer_phone") or form.get("phone"),
+                "loan_officer_nmls": form.get("loan_officer_nmls") or form.get("nmls"),
+            }
+        )
+        msg = f"Updated loan officer {officer['name']}." if officer else "Loan officer not found."
+    except Exception as exc:
+        msg = str(exc)
+    return HTMLResponse(page_admin(msg))
+
+
+@router.post("/api/homeworth/loan-officers/upsert")
+async def api_upsert_loan_officer(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid_body"}, status_code=400)
+    try:
+        officer = upsert_loan_officer(body)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if officer is None:
+        return JSONResponse({"error": "loan_officer_id or loan_officer_email is required"}, status_code=400)
+    return {"ok": True, "loan_officer": officer}
+
+
 @router.post("/admin/homeworth/assign-lo")
 async def admin_assign_lo(request: Request):
     blocked = _html_gate(request)
@@ -429,6 +477,7 @@ async def admin_assign_lo(request: Request):
                 "email": form.get("email"),
                 "loan_officer_id": form.get("loan_officer_id"),
                 "loan_officer_email": form.get("loan_officer_email"),
+                "lo_name": form.get("lo_name") or form.get("loan_officer_name"),
             }
         )
         officer = officer_for_homeowner(saved)
