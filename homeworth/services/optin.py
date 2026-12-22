@@ -5,7 +5,7 @@ import time
 from typing import Any
 
 from ..seed import full_address
-from ..store import get_homeowner_by_email, get_homeowner_record, save_homeowner
+from ..store import get_homeowner_by_email, get_homeowner_record, save_homeowner, save_referral
 from .homeowners import _slug_token, _split_name, upsert_homeowner
 from .loan_officers import resolve_loan_officer_id
 from .statement import parse_full_address
@@ -103,6 +103,10 @@ def complete_optin(payload: dict, *, token: str | None = None) -> dict[str, Any]
     saved["opted_in_at"] = saved.get("opted_in_at") or time.time()
     # upsert_homeowner already stamps opted_in_at for non-prospects; persist scenario.
     saved = save_homeowner({**saved, "scenario": "optin", "opted_in_at": time.time()})
+    ref = str(payload.get("ref") or payload.get("referred_by") or "").strip()
+    if ref and ref != saved["token"] and get_homeowner_record(ref):
+        save_referral(saved["token"], ref)
+        saved["referred_by"] = ref
     saved["dashboard_path"] = f"/d/{saved['token']}"
     saved["full_address"] = full_address(saved)
     return saved

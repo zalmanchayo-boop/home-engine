@@ -29,6 +29,11 @@ EVENT_LABELS = {
     "calc_open": "Calculation opened",
     "refi_tap": "Refi card opened",
     "market_pulse": "ZIP market pulse opened",
+    "checkin": "Homeowner check-in",
+    "homeowner_message": "Homeowner message",
+    "pmi_pref": "PMI preference",
+    "share_click": "Shared HomeWorth",
+    "tune_reset": "Reset to estimate",
 }
 
 HIGH_INTENT_MAP = {
@@ -46,6 +51,7 @@ CTA_INTENT_MAP = {
     "ask_refi": "refi_tap",
     "explore_heloc": "cashout_tap",
     "ask_cashout": "cashout_tap",
+    "drop_pmi": "ask_advisor",
 }
 
 
@@ -222,6 +228,39 @@ def init_db(path: str | Path) -> None:
                 payload TEXT NOT NULL,
                 fetched_at REAL NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS hw_value_tunes (
+                token TEXT PRIMARY KEY,
+                tuned_value REAL,
+                vote TEXT,
+                upgrades TEXT,
+                updated_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS hw_pmi_prefs (
+                token TEXT PRIMARY KEY,
+                pays_pmi INTEGER,
+                updated_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS hw_checkins (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token TEXT NOT NULL,
+                intent TEXT NOT NULL,
+                ts REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS hw_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token TEXT NOT NULL,
+                topic TEXT NOT NULL,
+                note TEXT NOT NULL,
+                ts REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS hw_referrals (
+                token TEXT PRIMARY KEY,
+                referred_by_token TEXT NOT NULL,
+                ts REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_hw_checkins_token ON hw_checkins(token, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_hw_messages_token ON hw_messages(token, id DESC);
+            CREATE INDEX IF NOT EXISTS idx_hw_referrals_by ON hw_referrals(referred_by_token);
             """
         )
         _ensure_column(con, "hw_engagement", "synced", "INTEGER NOT NULL DEFAULT 0")
@@ -810,6 +849,10 @@ def canonical_intent(event_type: str, intent: str | None) -> str | None:
         return "refi_tap"
     if event_type == "carousel_swipe":
         return "cashout_tap"
+    if event_type == "homeowner_message":
+        return "ask_advisor"
+    if event_type == "checkin" and intent and intent != "checking_in":
+        return "checkin_actionable"
     return None
 
 
@@ -930,7 +973,9 @@ def engagement_score(token: str) -> dict[str, Any]:
             flags["refi_tap"] = True
         if mapped == "cashout_tap":
             flags["cashout_tap"] = True
-        if mapped == "ask_advisor":
+        if mapped == "ask_advisor" or kind == "homeowner_message":
+            flags["ask_zalman"] = True
+        if kind == "checkin" and intent and intent != "checking_in":
             flags["ask_zalman"] = True
     score = (
         (1 if flags["opened"] else 0)
@@ -1599,6 +1644,247 @@ def _seed_homeowners() -> None:
         save_homeowner(record)
 
 
+def _upgrades_list(raw: Any) -> list[str]:
+    payload = _decode_payload(raw) if isinstance(raw, str) else raw
+    if not isinstance(payload, list):
+        return []
+    out = []
+    for item in payload:
+        text = str(item or "").strip()
+        if text and text not in out:
+            out.append(text)
+    return out
+
+
+def get_value_tune(token: str) -> dict[str, Any] | None:
+    if _db_path is None or not token:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT token, tuned_value, vote, upgrades, updated_at FROM hw_value_tunes WHERE token = ?",
+            (token,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "token": row["token"],
+        "tuned_value": float(row["tuned_value"]) if row["tuned_value"] not in (None, "") else None,
+        "vote": row["vote"] or None,
+        "upgrades": _upgrades_list(row["upgrades"]),
+        "updated_at": float(row["updated_at"] or 0),
+    }
+
+
+def save_value_tune(
+    token: str,
+    *,
+    tuned_value: float | None,
+    vote: str | None,
+    upgrades: list[str] | None = None,
+) -> dict[str, Any]:
+    now = time.time()
+    con = _connect()
+    try:
+        con.execute(
+            """
+            INSERT INTO hw_value_tunes (token, tuned_value, vote, upgrades, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(token) DO UPDATE SET
+                tuned_value = excluded.tuned_value,
+                vote = excluded.vote,
+                upgrades = excluded.upgrades,
+                updated_at = excluded.updated_at
+            """,
+            (
+                token,
+                float(tuned_value) if tuned_value not in (None, "") else None,
+                vote,
+                json.dumps(list(upgrades or [])),
+                now,
+            ),
+        )
+        con.commit()
+    finally:
+        con.close()
+    saved = get_value_tune(token)
+    if saved is None:
+        raise RuntimeError("value tune save failed")
+    return saved
+
+
+def clear_value_tune(token: str) -> None:
+    if _db_path is None or not token:
+        return
+    con = _connect()
+    try:
+        con.execute("DELETE FROM hw_value_tunes WHERE token = ?", (token,))
+        con.commit()
+    finally:
+        con.close()
+
+
+def get_pmi_pref(token: str) -> bool | None:
+    if _db_path is None or not token:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT pays_pmi FROM hw_pmi_prefs WHERE token = ?",
+            (token,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row or row["pays_pmi"] is None:
+        return None
+    return bool(row["pays_pmi"])
+
+
+def save_pmi_pref(token: str, pays_pmi: bool | None) -> bool | None:
+    now = time.time()
+    con = _connect()
+    try:
+        if pays_pmi is None:
+            con.execute("DELETE FROM hw_pmi_prefs WHERE token = ?", (token,))
+        else:
+            con.execute(
+                """
+                INSERT INTO hw_pmi_prefs (token, pays_pmi, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(token) DO UPDATE SET
+                    pays_pmi = excluded.pays_pmi,
+                    updated_at = excluded.updated_at
+                """,
+                (token, 1 if pays_pmi else 0, now),
+            )
+        con.commit()
+    finally:
+        con.close()
+    return get_pmi_pref(token)
+
+
+def save_checkin(token: str, intent: str) -> dict[str, Any]:
+    now = time.time()
+    con = _connect()
+    try:
+        cur = con.execute(
+            "INSERT INTO hw_checkins (token, intent, ts) VALUES (?, ?, ?)",
+            (token, intent, now),
+        )
+        con.commit()
+        checkin_id = int(cur.lastrowid)
+    finally:
+        con.close()
+    return {"id": checkin_id, "token": token, "intent": intent, "ts": now}
+
+
+def latest_checkin(token: str) -> dict[str, Any] | None:
+    if _db_path is None or not token:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT id, token, intent, ts FROM hw_checkins WHERE token = ? ORDER BY id DESC LIMIT 1",
+            (token,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {"id": row["id"], "token": row["token"], "intent": row["intent"], "ts": float(row["ts"])}
+
+
+def save_homeowner_message(token: str, topic: str, note: str) -> dict[str, Any]:
+    now = time.time()
+    con = _connect()
+    try:
+        cur = con.execute(
+            "INSERT INTO hw_messages (token, topic, note, ts) VALUES (?, ?, ?, ?)",
+            (token, topic, note, now),
+        )
+        con.commit()
+        message_id = int(cur.lastrowid)
+    finally:
+        con.close()
+    return {"id": message_id, "token": token, "topic": topic, "note": note, "ts": now}
+
+
+def latest_homeowner_message(token: str) -> dict[str, Any] | None:
+    if _db_path is None or not token:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT id, token, topic, note, ts FROM hw_messages WHERE token = ? ORDER BY id DESC LIMIT 1",
+            (token,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "token": row["token"],
+        "topic": row["topic"],
+        "note": row["note"],
+        "ts": float(row["ts"]),
+    }
+
+
+def save_referral(token: str, referred_by_token: str) -> dict[str, Any] | None:
+    if not token or not referred_by_token or token == referred_by_token:
+        return None
+    now = time.time()
+    con = _connect()
+    try:
+        con.execute(
+            """
+            INSERT INTO hw_referrals (token, referred_by_token, ts)
+            VALUES (?, ?, ?)
+            ON CONFLICT(token) DO UPDATE SET
+                referred_by_token = excluded.referred_by_token,
+                ts = excluded.ts
+            """,
+            (token, referred_by_token, now),
+        )
+        con.commit()
+    finally:
+        con.close()
+    return get_referral(token)
+
+
+def get_referral(token: str) -> dict[str, Any] | None:
+    if _db_path is None or not token:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            "SELECT token, referred_by_token, ts FROM hw_referrals WHERE token = ?",
+            (token,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "token": row["token"],
+        "referred_by_token": row["referred_by_token"],
+        "ts": float(row["ts"]),
+    }
+
+
 def reset_tables() -> None:
     """Test helper. Clears HomeWorth cache and engagement rows only."""
     con = _connect()
@@ -1613,6 +1899,11 @@ def reset_tables() -> None:
         con.execute("DELETE FROM intro_sends")
         con.execute("DELETE FROM hw_rate_cache")
         con.execute("DELETE FROM hw_zip_markets")
+        con.execute("DELETE FROM hw_value_tunes")
+        con.execute("DELETE FROM hw_pmi_prefs")
+        con.execute("DELETE FROM hw_checkins")
+        con.execute("DELETE FROM hw_messages")
+        con.execute("DELETE FROM hw_referrals")
         con.execute(
             "DELETE FROM hw_homeowners WHERE scenario IN ('imported', 'prospect', 'optin') OR scenario IS NULL"
         )

@@ -28,6 +28,7 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 - `api_usage_log` records each RentCast attempt so monthly spend is visible on `/admin/homeworth`.
 - ZIP market pulse uses cached nearby sales from that monthly AVM. Optional market-stat calls are cached 30 days per ZIP.
 - Refinance cards use Freddie Mac PMMS weekly averages from public FRED CSVs, cached in SQLite for 24 hours, with the last cache or on-file settings if the feed is down.
+- Tune Value, PMI answers, check-ins, in-page notes, and `/start?ref=` referrals persist in SQLite and never call RentCast.
 
 ## Admin and Bigin
 

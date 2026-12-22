@@ -302,6 +302,7 @@
       var status = document.getElementById("confirm-status");
       var payload = formValues(confirm);
       payload.token = token;
+      if (boot.ref) payload.ref = boot.ref;
       status.textContent = "Opening…";
       fetch("/api/hw/start/complete", {
         method: "POST",

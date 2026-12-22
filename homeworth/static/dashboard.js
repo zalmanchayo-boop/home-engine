@@ -15,6 +15,9 @@
   var tuneStep = Number(state.valueStep) || 10000;
   var slideIndex = 0;
   var detailIntent = "ask_question";
+  var selectedUpgrades = ((boot.tune && boot.tune.upgrades) || []).slice();
+  var messageTopic = "General";
+  var messageIntent = "ask_question";
   var rulerDragging = false;
   var rulerStartX = 0;
   var rulerStartValue = 0;
@@ -89,9 +92,83 @@
     if (next.valueStep != null) tuneStep = Number(next.valueStep);
     var extra = document.getElementById("extra");
     if (extra && next.extraMonthly != null) extra.value = String(next.extraMonthly);
+    if (data.tune) applyTune(data.tune);
+    if (data.pmiCard) applyPmi(data.pmiCard);
     drawChart();
     renderRuler();
     renderSlide(slideIndex, false);
+  }
+
+  function applyTune(tune) {
+    var active = !!(tune && tune.active);
+    var note = document.getElementById("tune-note");
+    var reset = document.getElementById("reset-tune");
+    var resetModal = document.getElementById("reset-tune-modal");
+    if (note) {
+      note.hidden = !active;
+      note.textContent = active ? "Using your tuned value" : "";
+    }
+    if (reset) reset.hidden = !active;
+    if (resetModal) resetModal.hidden = !active;
+    if (tune && tune.upgrades) {
+      selectedUpgrades = tune.upgrades.slice();
+      paintUpgrades();
+    }
+  }
+
+  function applyPmi(card) {
+    var section = document.getElementById("pmi-card");
+    if (!section || !card) return;
+    section.hidden = !card.visible;
+    var headline = document.getElementById("pmi-headline");
+    var copy = document.getElementById("pmi-copy");
+    var ask = document.getElementById("pmi-ask");
+    if (headline) headline.textContent = card.headline || "";
+    if (copy) copy.textContent = card.copy || "";
+    if (ask) ask.hidden = false;
+    document.querySelectorAll("[data-pmi]").forEach(function (btn) {
+      var yes = btn.getAttribute("data-pmi") === "yes";
+      btn.classList.toggle("on", card.paysPmi === yes);
+    });
+  }
+
+  function paintUpgrades() {
+    document.querySelectorAll("[data-upgrade]").forEach(function (btn) {
+      btn.classList.toggle("on", selectedUpgrades.indexOf(btn.getAttribute("data-upgrade")) >= 0);
+    });
+  }
+
+  function openMessage(topic, intent) {
+    messageTopic = topic || "General";
+    messageIntent = intent || "ask_question";
+    var topicEl = document.getElementById("message-topic");
+    var note = document.getElementById("message-note");
+    var status = document.getElementById("message-status");
+    if (topicEl) topicEl.textContent = messageTopic;
+    if (note) note.value = "";
+    if (status) status.hidden = true;
+    closeModal("detail-modal");
+    closeModal("tune-modal");
+    openModal("message-modal");
+    if (note) note.focus();
+  }
+
+  function resetTune() {
+    triggerHaptic();
+    fetch("/api/hw/" + token + "/value-feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reset: true, vote: "spot_on" }),
+    }).then(function (response) {
+      if (!response.ok) throw new Error("reset");
+      return response.json();
+    }).then(function (data) {
+      apply(data);
+      closeModal("tune-modal");
+    }).catch(function () {
+      var status = document.getElementById("scenario-status");
+      if (status) status.textContent = "Could not update. Refresh and try again.";
+    });
   }
 
   function openModal(id) {
@@ -289,7 +366,7 @@
     fetch("/api/hw/" + token + "/value-feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ vote: "custom", valueVote: "custom", tunedValue: tuneValue }),
+      body: JSON.stringify({ vote: "custom", valueVote: "custom", tunedValue: tuneValue, upgrades: selectedUpgrades }),
     }).then(function (response) {
       if (!response.ok) throw new Error("tune");
       return response.json();
@@ -306,7 +383,7 @@
     if (!this.checked) return;
     triggerHaptic();
     postEvent("expert_opinion", "Want an expert opinion · " + money(tuneValue), "expert_review");
-    sendCta("expert_review", document.getElementById("cta-status"));
+    openMessage("Tuned Value", "expert_review");
   });
 
   var ruler = document.getElementById("ruler");
@@ -412,7 +489,14 @@
 
   document.getElementById("detail-cta").addEventListener("click", function () {
     triggerHaptic();
-    sendCta(detailIntent, document.getElementById("detail-status"));
+    var topics = {
+      ask_purchase: "General",
+      ask_invest: "General",
+      ask_rent_buy: "General",
+      ask_sell: "General",
+      ask_refi: "Refi",
+    };
+    openMessage(topics[detailIntent] || "General", detailIntent);
   });
 
   document.getElementById("cash-prev").addEventListener("click", function () {
@@ -471,7 +555,7 @@
       fetch("/api/hw/" + token + "/scenario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ extraMonthly: Number(extra.value), tunedValue: tuneValue, valueVote: "custom" }),
+        body: JSON.stringify({ extraMonthly: Number(extra.value) }),
       }).then(function (response) {
         if (!response.ok) throw new Error("scenario");
         return response.json();
@@ -497,4 +581,144 @@
       });
     });
   });
+
+  document.querySelectorAll("[data-upgrade]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      var key = btn.getAttribute("data-upgrade");
+      var index = selectedUpgrades.indexOf(key);
+      if (index >= 0) selectedUpgrades.splice(index, 1);
+      else selectedUpgrades.push(key);
+      paintUpgrades();
+    });
+  });
+
+  ["reset-tune", "reset-tune-modal"].forEach(function (id) {
+    var btn = document.getElementById(id);
+    if (btn) btn.addEventListener("click", resetTune);
+  });
+
+  document.querySelectorAll("[data-pmi]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      var pays = btn.getAttribute("data-pmi") === "yes";
+      fetch("/api/hw/" + token + "/pmi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paysPmi: pays }),
+      }).then(function (response) {
+        if (!response.ok) throw new Error("pmi");
+        return response.json();
+      }).then(function (data) {
+        applyPmi(data.pmiCard || {});
+      }).catch(function () {});
+    });
+  });
+
+  document.querySelectorAll("[data-checkin]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      triggerHaptic();
+      var intent = btn.getAttribute("data-checkin");
+      document.querySelectorAll("[data-checkin]").forEach(function (other) {
+        other.classList.toggle("on", other === btn);
+      });
+      fetch("/api/hw/" + token + "/checkin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: intent }),
+      }).then(function (response) {
+        if (!response.ok) throw new Error("checkin");
+        return response.json();
+      }).then(function (data) {
+        var status = document.getElementById("checkin-status");
+        if (status) {
+          status.hidden = false;
+          status.textContent = data.message || "Thanks for checking in.";
+        }
+      }).catch(function () {
+        var status = document.getElementById("checkin-status");
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Could not save that just now.";
+        }
+      });
+    });
+  });
+
+  document.querySelectorAll("[data-open-message]").forEach(function (btn) {
+    btn.addEventListener("click", function (event) {
+      event.preventDefault();
+      triggerHaptic();
+      openMessage(btn.getAttribute("data-open-message"), btn.getAttribute("data-cta-intent"));
+    });
+  });
+
+  var sendMessage = document.getElementById("send-message");
+  if (sendMessage) {
+    sendMessage.addEventListener("click", function () {
+      triggerHaptic();
+      var noteEl = document.getElementById("message-note");
+      var status = document.getElementById("message-status");
+      var note = noteEl ? noteEl.value.trim() : "";
+      if (!note) {
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Add a short note first.";
+        }
+        return;
+      }
+      sendMessage.disabled = true;
+      fetch("/api/hw/" + token + "/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: messageTopic, note: note, intent: messageIntent }),
+      }).then(function (response) {
+        return response.json().then(function (data) {
+          return { ok: response.ok, data: data };
+        });
+      }).then(function (result) {
+        sendMessage.disabled = false;
+        if (status) {
+          status.hidden = false;
+          status.textContent = result.ok
+            ? (result.data.message || "Sent.")
+            : "Could not send that note. Nothing was sent.";
+        }
+        if (result.ok && noteEl) noteEl.value = "";
+      }).catch(function () {
+        sendMessage.disabled = false;
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Could not send that note. Nothing was sent.";
+        }
+      });
+    });
+  }
+
+  var shareBtn = document.getElementById("share-homeworth");
+  if (shareBtn) {
+    shareBtn.addEventListener("click", function () {
+      triggerHaptic();
+      var url = boot.shareUrl || (window.location.origin + "/start?ref=" + token);
+      var status = document.getElementById("share-status");
+      fetch("/api/hw/" + token + "/share", { method: "POST" }).catch(function () {});
+      function copied() {
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Link copied.";
+        }
+      }
+      if (navigator.share) {
+        navigator.share({ title: "HomeWorth", text: "See a monthly home value estimate.", url: url }).catch(function () {});
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied).catch(function () {
+          window.prompt("Copy this link", url);
+        });
+        return;
+      }
+      window.prompt("Copy this link", url);
+    });
+  }
 })();

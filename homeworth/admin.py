@@ -18,12 +18,19 @@ from .services.intro import preview_intro, send_intro_touch
 from .services.lo_alerts import preview_email, send_daily_recaps, send_weekly_recaps
 from .services.loan_officers import officer_for_homeowner, upsert_loan_officer
 from .services.optin import upsert_prospect
+from .services.dashboard import CHECKIN_INTENTS, upgrade_labels
 from .store import (
     api_usage_summary,
     cache_snapshot,
     engagement_score,
+    get_homeowner_record,
+    get_pmi_pref,
+    get_referral,
+    get_value_tune,
     last_digest_send,
     last_intro_touch,
+    latest_checkin,
+    latest_homeowner_message,
     list_export_events,
     list_homeowners,
     list_loan_officers,
@@ -201,6 +208,34 @@ def page_admin(message: str = "") -> str:
         )
         officer = officer_for_homeowner(homeowner)
         flags = row["score"]["events"]
+        tune = get_value_tune(homeowner["token"])
+        checkin = latest_checkin(homeowner["token"])
+        message = latest_homeowner_message(homeowner["token"])
+        referral = get_referral(homeowner["token"])
+        pays_pmi = get_pmi_pref(homeowner["token"])
+        tune_line = "Not tuned"
+        if tune and tune.get("vote") not in (None, "", "spot_on"):
+            labels = upgrade_labels(tune.get("upgrades") or [])
+            tune_line = money(tune.get("tuned_value") or row["value"] or 0)
+            if labels:
+                tune_line += " · " + ", ".join(labels)
+        checkin_line = "None yet"
+        if checkin:
+            when = datetime.fromtimestamp(checkin["ts"]).strftime("%b %d, %I:%M %p")
+            checkin_line = f"{CHECKIN_INTENTS.get(checkin['intent'], checkin['intent'])} · {when}"
+        message_line = "None yet"
+        if message:
+            snippet = (message.get("note") or "")[:80]
+            message_line = f"{message.get('topic') or 'General'} · {snippet}"
+        referral_line = "—"
+        if referral:
+            referrer = get_homeowner_record(referral["referred_by_token"])
+            referral_line = full_name(referrer) if referrer else referral["referred_by_token"]
+        pmi_line = "Not answered"
+        if pays_pmi is True:
+            pmi_line = "Yes"
+        elif pays_pmi is False:
+            pmi_line = "No"
         chips = []
         labels = (
             ("opened", "Opened"),
@@ -225,6 +260,11 @@ def page_admin(message: str = "") -> str:
   <p class="fine">Invite: <a href="/start/{esc(homeowner["token"])}">/start/{esc(homeowner["token"])}</a></p>
   <p class="fine">Last email: {esc(sent)}</p>
   <p class="fine">Engagement score: <b>{esc(row["score"]["score"])}</b></p>
+  <p class="fine">Tuned value: <b>{esc(tune_line)}</b></p>
+  <p class="fine">Latest check-in: <b>{esc(checkin_line)}</b></p>
+  <p class="fine">Latest note: <b>{esc(message_line)}</b></p>
+  <p class="fine">Pays PMI: <b>{esc(pmi_line)}</b></p>
+  <p class="fine">Referred by: <b>{esc(referral_line)}</b></p>
   <div class="chips">{''.join(chips)}</div>
   <div class="actions">
     <a class="btn secondary" href="{esc(row["dashboard"])}">Open dashboard</a>
