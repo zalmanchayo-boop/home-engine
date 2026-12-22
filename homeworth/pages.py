@@ -231,6 +231,15 @@ def _sparkline_svg() -> str:
 </svg>"""
 
 
+def _sold_badge_label(sale: dict) -> str:
+    from .store import verified_sold_date
+
+    sold = sale.get("sold_date") or ""
+    if not verified_sold_date(sale.get("source") or "", sold, sale.get("sold_date_source") or ""):
+        return ""
+    return sold_month_label(sold)
+
+
 def _comp_facts(sale: dict) -> str:
     bits = []
     if sale.get("beds") not in (None, ""):
@@ -274,7 +283,7 @@ def email_inner(
     sales = sales if sales is not None else comps_for_homeowner(homeowner, allow_sample=True)
     sale_rows = []
     for sale in sales[:3]:
-        sold = sold_month_label(sale["sold_date"]) if sale.get("sold_date") else ""
+        sold = _sold_badge_label(sale)
         sale_rows.append(
             f"""<tr>
       <td style="padding:12px 0;border-bottom:1px solid {colors["line"]};">
@@ -290,7 +299,7 @@ def email_inner(
               <div style="font-size:12px;color:{colors["muted"]};">{esc(_comp_facts(sale))}</div>
               <div style="margin-top:6px;">
                 {f'<span style="display:inline-block;padding:3px 8px;border-radius:999px;background:{colors["gold_soft"]};color:{colors["gold_ink"]};font-size:11px;font-weight:700;">Sold {esc(sold)}</span>' if sold else ""}
-                <a href="{esc(sale.get("listing_url") or "#")}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">{esc(sale.get("source") or "listing")}</a>
+                <a href="{esc(sale.get("listing_url") or "#")}" style="margin-left:6px;color:{colors["accent"]};font-size:12px;font-weight:700;text-decoration:none;">View listing</a>
               </div>
             </td>
           </tr>
@@ -439,8 +448,7 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
             if sale.get("distance_miles") is not None
             else (sale.get("neighborhood") or "")
         )
-        sold = sale.get("sold_date") or ""
-        sold_label = sold_month_label(sold) if sold else ""
+        sold_label = _sold_badge_label(sale)
         sold_html = f'<span class="sold-pill">Sold {esc(sold_label)}</span>' if sold_label else ""
         cards.append(
             f"""<a class="comp-card" href="{esc(sale.get("listing_url") or "#")}" target="_blank" rel="noopener noreferrer">
@@ -451,7 +459,7 @@ def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
     <span class="comp-addr">{esc(sale.get("address") or "")}</span>
     <span class="fine">{esc(_comp_facts(sale))}</span>
     <span class="fine">{esc(sale.get("neighborhood") or "")} · {esc(dist)}</span>
-    <span class="tile-more">View on {esc(sale.get("source") or "listing")}</span>
+    <span class="tile-more">View listing</span>
   </div>
 </a>"""
         )

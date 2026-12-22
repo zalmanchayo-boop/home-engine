@@ -1,29 +1,39 @@
 """RentCast AVM + sold comps. One GET returns value, range, and comparables."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import re
+from datetime import datetime
 from typing import Any, Callable, Optional
-from urllib.parse import quote_plus
-
 import httpx
 
 from providers.base import PropertyValuation
 
-from ..config import google_maps_api_key, rentcast_api_key, rentcast_configured
+from ..config import rentcast_api_key, rentcast_configured
 
 AVM_URL = "https://api.rentcast.io/v1/avm/value"
 COMP_COUNT = 6
 HttpGet = Callable[..., Any]
 
 
-def street_view_url(address: str, *, size: str = "600x400") -> str:
-    key = google_maps_api_key()
-    if not key or not address:
+def street_view_url(address: str, *, size: str = "640x420") -> str:
+    from ..services.photos import street_view_url as cached_street_view_url
+
+    return cached_street_view_url(address, size=size)
+
+
+def public_listing_url(address: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", (address or "").strip()).strip("-")
+    if not slug:
         return ""
-    return (
-        "https://maps.googleapis.com/maps/api/streetview"
-        f"?size={size}&location={quote_plus(address)}&key={quote_plus(key)}"
-    )
+    return f"https://www.zillow.com/homes/{slug}_rb/"
+
+
+def client_listing_url(comp: dict) -> str:
+    url = str(comp.get("listing_url") or "").strip()
+    lowered = url.lower()
+    if "zillow.com/" in lowered or ("redfin.com/" in lowered and "/home/" in lowered):
+        return url
+    return public_listing_url(str(comp.get("address") or ""))
 
 
 def _iso_date(value: Any) -> str:
@@ -40,9 +50,23 @@ def _iso_date(value: Any) -> str:
 
 
 def _listing_url(address: str) -> str:
-    if not address:
-        return ""
-    return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(address)
+    return public_listing_url(address)
+
+
+def _sold_date_from_raw(raw: dict, *, fallback_date: str = "") -> tuple[str, str]:
+    sale = _iso_date(raw.get("lastSaleDate")) or _iso_date(raw.get("soldDate")) or _iso_date(raw.get("sold_date"))
+    if sale:
+        return sale, "rentcast"
+    listed = (
+        _iso_date(raw.get("removedDate"))
+        or _iso_date(raw.get("lastSeenDate"))
+        or _iso_date(raw.get("listedDate"))
+    )
+    if listed:
+        return listed, "rentcast"
+    if fallback_date:
+        return fallback_date, ""
+    return "", ""
 
 
 def normalize_comp(raw: dict, *, fallback_date: str = "") -> dict:
@@ -56,31 +80,22 @@ def normalize_comp(raw: dict, *, fallback_date: str = "") -> dict:
     city = ", ".join(str(bit) for bit in city_bits[:2] if bit)
     if city_bits[2]:
         city = f"{city} {city_bits[2]}".strip()
-    sold_date = (
-        _iso_date(raw.get("lastSaleDate"))
-        or _iso_date(raw.get("soldDate"))
-        or _iso_date(raw.get("removedDate"))
-        or _iso_date(raw.get("lastSeenDate"))
-        or _iso_date(raw.get("listedDate"))
-        or _iso_date(raw.get("sold_date"))
-        or fallback_date
-    )
+    sold_date, sold_date_source = _sold_date_from_raw(raw, fallback_date=fallback_date)
     photo = raw.get("photo_url") or raw.get("photoUrl") or ""
-    if not photo:
-        photo = street_view_url(address)
     return {
         "address": address,
         "city": city or (raw.get("city") or ""),
         "neighborhood": raw.get("neighborhood") or raw.get("city") or "",
         "sold_price": float(raw.get("price") or raw.get("sold_price") or 0),
         "sold_date": sold_date,
+        "sold_date_source": sold_date_source,
         "beds": raw.get("bedrooms", raw.get("beds")),
         "baths": raw.get("bathrooms", raw.get("baths")),
         "sqft": raw.get("squareFootage", raw.get("sqft")),
         "distance_miles": raw.get("distance", raw.get("distance_miles")),
         "photo_url": photo,
         "photo_src": photo,
-        "listing_url": raw.get("listing_url") or _listing_url(address),
+        "listing_url": client_listing_url({"listing_url": raw.get("listing_url"), "address": address}),
         "source": raw.get("source") or "RentCast",
         "lat": raw.get("latitude", raw.get("lat")),
         "lon": raw.get("longitude", raw.get("lon")),
