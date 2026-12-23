@@ -19,7 +19,7 @@ os.environ["HOMEWORTH_LO_ALERTS_DISABLED"] = "1"
 from fastapi.testclient import TestClient  # noqa: E402
 
 import server  # noqa: E402
-from homeworth.geo import HUB, PAGES, SITE, sitemap_paths  # noqa: E402
+from homeworth.geo import HUB, PAGES, SAME_AS, SERVICE_HUBS, SITE, sitemap_paths  # noqa: E402
 
 BANNED = (
     "stress-free",
@@ -27,9 +27,12 @@ BANNED = (
     "guaranteed",
     "deals that actually get done",
     "instant approval",
+    "fast approval",
 )
 NEIGHBORHOOD_PATHS = [page["path"] for page in PAGES.values()]
-ALL_HTML_PATHS = ["/brooklyn", *NEIGHBORHOOD_PATHS]
+SERVICE_PATHS = [hub["path"] for hub in SERVICE_HUBS.values()]
+ALL_HTML_PATHS = ["/brooklyn", *SERVICE_PATHS, *NEIGHBORHOOD_PATHS]
+NMLS_SAME_AS = "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411"
 
 
 class _JsonLdParser(HTMLParser):
@@ -86,8 +89,21 @@ class BrooklynGeoTests(unittest.TestCase):
         for page in PAGES.values():
             self.assertIn(page["path"], hub.text)
             self.assertIn(html_lib.escape(page["nav_label"]), hub.text)
+        for service in SERVICE_HUBS.values():
+            self.assertIn(service["path"], hub.text)
+            self.assertIn(html_lib.escape(service["nav_label"]), hub.text)
+        self.assertIn("Brooklyn loan-type hubs", hub.text)
+        self.assertIn("Brooklyn neighborhood guides", hub.text)
         self.assertIn("/start?source=geo-brooklyn", hub.text)
         self.assertIn("tel:+19174999599", hub.text)
+        hub_schemas = _json_ld(hub.text)
+        hub_lender = next(
+            item
+            for item in hub_schemas
+            if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
+        )
+        self.assertIn(NMLS_SAME_AS, hub_lender["sameAs"])
+        self.assertEqual(hub_lender["sameAs"], SAME_AS)
 
         titles = {HUB["title"]}
         descriptions = {HUB["description"]}
@@ -169,11 +185,22 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertEqual(lender["telephone"], "+19174999599")
             self.assertEqual(lender["address"]["streetAddress"], "332 New York Ave")
             self.assertEqual(lender["address"]["postalCode"], "11213")
+            self.assertIn(NMLS_SAME_AS, lender["sameAs"])
+            self.assertEqual(lender["sameAs"], SAME_AS)
             crumbs = next(item for item in schemas if item.get("@type") == "BreadcrumbList")
             names = [entry["name"] for entry in crumbs["itemListElement"]]
             self.assertEqual(names[0], "Home")
             self.assertEqual(names[1], "Brooklyn")
             self.assertEqual(names[2], page["nav_label"])
+            self.assertIn("Illustrative Local Scenarios", html)
+            self.assertIn("illustrative examples, not quotes, approvals, or promised terms", html)
+            self.assertGreaterEqual(len(page["illustrative_scenarios"]), 2)
+            self.assertLessEqual(len(page["illustrative_scenarios"]), 3)
+            for example in page["illustrative_scenarios"]:
+                self.assertIn(html_lib.escape(example["title"]), html)
+                self.assertIn("Illustrative example", example["body"])
+            for hub_slug in page["service_hubs"]:
+                self.assertIn(SERVICE_HUBS[hub_slug]["path"], html)
 
         self.assertEqual(len(titles), 7)
         self.assertEqual(len(descriptions), 7)
@@ -244,6 +271,144 @@ class BrooklynGeoTests(unittest.TestCase):
         missing = self.client.get("/brooklyn/not-a-neighborhood")
         self.assertEqual(missing.status_code, 404)
 
+    def test_service_hub_pages_are_server_rendered(self):
+        titles = {HUB["title"], *[page["title"] for page in PAGES.values()]}
+        descriptions = {HUB["description"], *[page["description"] for page in PAGES.values()]}
+        h1s = {HUB["h1"], *[page["h1"] for page in PAGES.values()]}
+        faq_questions: set[str] = set()
+        for page in PAGES.values():
+            faq_questions.update(faq["q"] for faq in page["faqs"])
+
+        expected_cross_links = {
+            "heloc": [
+                "/brooklyn/crown-heights-heloc",
+                "/brooklyn/bed-stuy-brownstone-heloc",
+                "/brooklyn/williamsburg-investment-property-heloc",
+                "/brooklyn/east-flatbush-home-equity",
+            ],
+            "dscr-loans": [
+                "/brooklyn/park-slope-dscr-loans",
+                "/brooklyn/williamsburg-investment-property-heloc",
+                "/brooklyn/bed-stuy-brownstone-heloc",
+                "/brooklyn/crown-heights-heloc",
+            ],
+            "self-employed-mortgages": [
+                "/brooklyn/borough-park-self-employed-mortgage",
+                "/brooklyn/crown-heights-heloc",
+                "/brooklyn/east-flatbush-home-equity",
+            ],
+            "investment-property-heloc": [
+                "/brooklyn/williamsburg-investment-property-heloc",
+                "/brooklyn/park-slope-dscr-loans",
+                "/brooklyn/bed-stuy-brownstone-heloc",
+                "/brooklyn/crown-heights-heloc",
+            ],
+        }
+
+        for hub in SERVICE_HUBS.values():
+            response = self.client.get(hub["path"])
+            self.assertEqual(response.status_code, 200, hub["path"])
+            html = response.text
+            self.assertIn("<!doctype html>", html.lower())
+            self.assertIn(f"<title>{html_lib.escape(hub['title'])}</title>", html)
+            self.assertIn(
+                f'<meta name="description" content="{html_lib.escape(hub["description"])}"',
+                html,
+            )
+            self.assertIn(f'<link rel="canonical" href="{SITE}{hub["path"]}"', html)
+            self.assertIn(html_lib.escape(hub["h1"]), html)
+            self.assertIn('class="geo-glance"', html)
+            self.assertIn("Service area", html)
+            self.assertIn("Start with your home's value", html)
+            self.assertIn(f"/start?source={hub['start_source']}", html)
+            self.assertEqual(html.count('<details class="geo-faq">'), len(hub["faqs"]))
+            self.assertNotIn('<details class="geo-faq" open', html)
+            self.assertIn("Zalman Chayo | Mortgage Loan Originator | NMLS #1775411", html)
+            self.assertIn("Meadowbrook Financial Mortgage Bankers Corp. | NMLS #177308", html)
+            self.assertIn("Equal Housing Lender", html)
+            self.assertIn('href="/brooklyn"', html)
+            for path in expected_cross_links[hub["slug"]]:
+                self.assertIn(path, html)
+            for neighborhood in PAGES.values():
+                self.assertIn(neighborhood["path"], html)
+            self.assertGreaterEqual(len(hub["faqs"]), 4)
+            self.assertLessEqual(len(hub["faqs"]), 5)
+            for faq in hub["faqs"]:
+                self.assertIn(html_lib.escape(faq["q"]), html)
+                self.assertIn(html_lib.escape(faq["a"]), html)
+                self.assertNotIn(faq["q"], faq_questions)
+                faq_questions.add(faq["q"])
+            for phrase in BANNED:
+                self.assertNotIn(phrase, html.lower())
+            titles.add(hub["title"])
+            descriptions.add(hub["description"])
+            h1s.add(hub["h1"])
+
+            schemas = _json_ld(html)
+            types = []
+            for schema in schemas:
+                schema_type = schema.get("@type")
+                if isinstance(schema_type, list):
+                    types.extend(schema_type)
+                else:
+                    types.append(schema_type)
+            self.assertIn("FinancialService", types)
+            self.assertIn("MortgageLender", types)
+            self.assertIn("FAQPage", types)
+            self.assertIn("BreadcrumbList", types)
+            faq_schema = next(item for item in schemas if item.get("@type") == "FAQPage")
+            schema_pairs = [
+                (entity["name"], entity["acceptedAnswer"]["text"])
+                for entity in faq_schema["mainEntity"]
+            ]
+            self.assertEqual(schema_pairs, [(faq["q"], faq["a"]) for faq in hub["faqs"]])
+            visible = _visible_faq_pairs(html)
+            self.assertEqual(len(visible), len(hub["faqs"]))
+            lender = next(
+                item
+                for item in schemas
+                if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
+            )
+            self.assertIn(NMLS_SAME_AS, lender["sameAs"])
+            crumbs = next(item for item in schemas if item.get("@type") == "BreadcrumbList")
+            names = [entry["name"] for entry in crumbs["itemListElement"]]
+            self.assertEqual(names, ["Home", "Brooklyn", hub["nav_label"]])
+
+        self.assertEqual(len(titles), 11)
+        self.assertEqual(len(descriptions), 11)
+        self.assertEqual(len(h1s), 11)
+
+    def test_llms_txt_summarizes_homeworth_and_links_geo_pages(self):
+        response = self.client.get("/llms.txt")
+        self.assertEqual(response.status_code, 200)
+        content_type = response.headers["content-type"]
+        self.assertIn("text/plain", content_type)
+        self.assertIn("charset=utf-8", content_type.lower())
+        text = response.text
+        self.assertIn("HomeWorth", text)
+        self.assertIn("myhomeequitynow.com", text)
+        self.assertIn("Zalman Chayo", text)
+        self.assertIn("NMLS #1775411", text)
+        self.assertIn("Meadowbrook Financial Mortgage Bankers Corp.", text)
+        self.assertIn("NMLS #177308", text)
+        self.assertIn("Equal Housing Lender", text)
+        self.assertIn("HELOC", text)
+        self.assertIn("DSCR", text)
+        self.assertIn("bank-statement", text.lower())
+        self.assertIn("cash-out", text.lower())
+        self.assertIn("11213", text)
+        self.assertIn("five boroughs", text)
+        self.assertIn("New Jersey", text)
+        self.assertIn("Connecticut", text)
+        self.assertIn("Florida", text)
+        self.assertIn(f"]({SITE}/start)", text)
+        self.assertIn(f"]({SITE}/brooklyn)", text)
+        for path in [*SERVICE_PATHS, *NEIGHBORHOOD_PATHS]:
+            self.assertIn(f"]({SITE}{path})", text)
+        for phrase in BANNED:
+            self.assertNotIn(phrase, text.lower())
+        self.assertNotIn("RentCast", text)
+
     def test_sitemap_and_robots(self):
         sitemap = self.client.get("/sitemap.xml")
         self.assertEqual(sitemap.status_code, 200)
@@ -269,7 +434,7 @@ class BrooklynGeoTests(unittest.TestCase):
 
     def test_geo_pages_do_not_call_valuation_provider(self):
         before = getattr(server.provider, "value_calls", None)
-        for path in ALL_HTML_PATHS:
+        for path in [*ALL_HTML_PATHS, "/llms.txt", "/sitemap.xml", "/robots.txt"]:
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
         after = getattr(server.provider, "value_calls", None)

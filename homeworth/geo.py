@@ -13,22 +13,29 @@ OFFICE_POSTAL = "11213"
 PHONE_DISPLAY = "917-499-9599"
 PHONE_TEL = "+19174999599"
 
+# Verified profile URLs for JSON-LD sameAs. NMLS Consumer Access is populated.
+# Append LinkedIn, X, or Google Business Profile URLs here only after they are confirmed.
+SAME_AS: list[str] = [
+    "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411",
+]
+
 HUB = {
     "path": "/brooklyn",
-    "title": "Brooklyn Neighborhood Mortgage & Home Equity Guides | HomeWorth",
+    "title": "Brooklyn Mortgage, HELOC & Neighborhood Guides | HomeWorth",
     "description": (
-        "Neighborhood guides for Brooklyn homeowners and investors: Crown Heights HELOCs, "
-        "Borough Park self-employed mortgages, Park Slope DSCR loans, Williamsburg investment "
-        "HELOCs, Bed-Stuy brownstone equity, and East Flatbush home equity options."
+        "Brooklyn loan-type hubs for HELOCs, DSCR rental loans, self-employed mortgages, and "
+        "investment-property HELOCs, plus neighborhood guides for Crown Heights, Borough Park, "
+        "Park Slope, Williamsburg, Bed-Stuy, and East Flatbush."
     ),
-    "h1": "Brooklyn neighborhood guides for home equity and mortgages",
+    "h1": "Brooklyn home equity, mortgage programs, and neighborhood guides",
     "eyebrow": "Brooklyn · HomeWorth",
     "intro": (
-        "Brooklyn housing is not one market. A Crown Heights limestone with a long-held first "
-        "mortgage is a different file from a Borough Park owner whose deposits do not match a "
-        "W-2, a Park Slope rental that has to qualify on rent, or an East Flatbush buyer whose "
-        "income does not fit an automated box. These guides stay with one neighborhood cluster "
-        "and one primary loan question at a time."
+        "Brooklyn housing is not one market, and the loan question is not one product. Start "
+        "with a loan-type hub for a HELOC, a DSCR rental loan, a self-employed or bank-statement "
+        "mortgage, or an investment-property HELOC. Then open the neighborhood guide that matches "
+        "the house: a Crown Heights limestone, a Borough Park owner whose deposits do not match "
+        "a W-2, a Park Slope rental that has to qualify on rent, or an East Flatbush buyer whose "
+        "income does not fit an automated box."
     ),
     "office_note": (
         "Zalman Chayo works from 332 New York Ave, Brooklyn, NY 11213. Conversations can start "
@@ -204,11 +211,39 @@ PAGES: dict[str, dict] = {
                 ),
             },
         ],
+        "illustrative_scenarios": [
+            {
+                "title": "Example: 2-family limestone, first mortgage kept",
+                "body": (
+                    "Illustrative example, not a quote: an owner-occupant of a 2-family limestone "
+                    "in 11213 keeps a long-held first mortgage and asks about a second-lien HELOC "
+                    "for a kitchen and systems update. The review looks at combined loan-to-value, "
+                    "occupancy, and whether rent from the second unit is documented."
+                ),
+            },
+            {
+                "title": "Example: 3-family brownstone held as a rental",
+                "body": (
+                    "Illustrative example, not a quote: a 3-family brownstone in Prospect Lefferts "
+                    "Gardens is held only as a rental. An investment-property HELOC may be reviewed "
+                    "where eligible, with different occupancy and reserve rules than a primary residence."
+                ),
+            },
+            {
+                "title": "Example: townhouse renovation in staged draws",
+                "body": (
+                    "Illustrative example, not a quote: a PLG townhouse owner wants to fund a roof "
+                    "and interior work in more than one step. A revolving line, where eligible, is "
+                    "compared with replacing the first mortgage. Amounts and terms depend on the file."
+                ),
+            },
+        ],
         "related": [
             "bed-stuy-brownstone-heloc",
             "williamsburg-investment-property-heloc",
             "east-flatbush-home-equity",
         ],
+        "service_hubs": ["heloc", "investment-property-heloc"],
         "cta_copy": (
             "Open HomeWorth with the Crown Heights or Prospect Lefferts Gardens address, "
             "or call to talk through occupancy and whether the first mortgage should stay in place."
@@ -386,11 +421,41 @@ PAGES: dict[str, dict] = {
                 ),
             },
         ],
+        "illustrative_scenarios": [
+            {
+                "title": "Example: Borough Park owner-operator, bank-statement purchase",
+                "body": (
+                    "Illustrative example, not a quote: a self-employed retailer buying a 2-family "
+                    "in 11219 has tax returns reduced by inventory and payroll write-offs. A "
+                    "bank-statement mortgage may be reviewed where eligible, using deposit history "
+                    "instead of treating taxable net income as the only income picture."
+                ),
+            },
+            {
+                "title": "Example: Midwood 1-family HELOC, alternative income documents",
+                "body": (
+                    "Illustrative example, not a quote: a Midwood homeowner in 11230 wants a HELOC "
+                    "behind an existing first mortgage and is paid through a family business. "
+                    "Self-employed HELOC programs may accept alternative income documents where "
+                    "eligible. The first lien is not assumed to be replaced."
+                ),
+            },
+            {
+                "title": "Example: owner-occupied 3-family with mixed deposits",
+                "body": (
+                    "Illustrative example, not a quote: an owner lives in one unit of a 3-family "
+                    "in 11204 and collects rent on the others. Occupancy, rent, and whether income "
+                    "is shown on returns or in deposits all change which purchase, refinance, or "
+                    "HELOC path can be reviewed."
+                ),
+            },
+        ],
         "related": [
             "east-flatbush-home-equity",
             "park-slope-dscr-loans",
             "crown-heights-heloc",
         ],
+        "service_hubs": ["self-employed-mortgages", "heloc"],
         "cta_copy": (
             "Open HomeWorth with the Borough Park or Midwood address, or call to talk through "
             "self-employed documents, bank statements, and whether a HELOC or mortgage fits."
@@ -569,11 +634,41 @@ PAGES: dict[str, dict] = {
                 ),
             },
         ],
+        "illustrative_scenarios": [
+            {
+                "title": "Example: 2-unit Park Slope brownstone as a DSCR rental",
+                "body": (
+                    "Illustrative example, not a quote: a 11215 brownstone with a parlor unit and "
+                    "a garden unit is held as a rental. A DSCR review compares lease or market rent "
+                    "with the proposed housing payment. Personal tax-return income is not the main "
+                    "qualifier on that path, where the program allows it."
+                ),
+            },
+            {
+                "title": "Example: 3-family townhouse investor with several properties",
+                "body": (
+                    "Illustrative example, not a quote: an investor owns more than one Brooklyn "
+                    "rental, including a 3-family townhouse in 11217. DSCR underwriting can stay "
+                    "on this building's rent and proposed payment, where eligible, even when "
+                    "personal returns include depreciation from other properties."
+                ),
+            },
+            {
+                "title": "Example: investment HELOC on a leased Slope rental",
+                "body": (
+                    "Illustrative example, not a quote: a leased 1–4 family rental already has an "
+                    "investor first mortgage the owner wants to keep. An investment-property HELOC "
+                    "may be reviewed as a second lien. That is a different product from a DSCR "
+                    "purchase or DSCR refinance."
+                ),
+            },
+        ],
         "related": [
             "williamsburg-investment-property-heloc",
             "bed-stuy-brownstone-heloc",
             "borough-park-self-employed-mortgage",
         ],
+        "service_hubs": ["dscr-loans", "investment-property-heloc"],
         "cta_copy": (
             "Open HomeWorth with the Park Slope rental address, or call to talk through unit count, "
             "rent coverage, and whether DSCR or an investment HELOC is the right first question."
@@ -752,11 +847,40 @@ PAGES: dict[str, dict] = {
                 ),
             },
         ],
+        "illustrative_scenarios": [
+            {
+                "title": "Example: Williamsburg condo held as a rental",
+                "body": (
+                    "Illustrative example, not a quote: a 11249 condo is leased and already has an "
+                    "investor first mortgage. A condo HELOC review looks at association eligibility, "
+                    "investor occupancy, and combined loan-to-value. Primary-residence HELOC rules "
+                    "are not assumed."
+                ),
+            },
+            {
+                "title": "Example: vacant Greenpoint townhouse between tenants",
+                "body": (
+                    "Illustrative example, not a quote: a 11222 townhouse sits empty during turnover. "
+                    "Some investment HELOC programs consider vacant investment properties where "
+                    "eligible; others want a lease. Vacancy is stated up front because it changes "
+                    "valuation and program fit."
+                ),
+            },
+            {
+                "title": "Example: 1–4 family rental that may need DSCR instead",
+                "body": (
+                    "Illustrative example, not a quote: an investor buying a Williamsburg 3-family "
+                    "needs a new first mortgage qualified mainly on rent. DSCR is the first-lien "
+                    "conversation. A HELOC is for equity behind a mortgage that should stay."
+                ),
+            },
+        ],
         "related": [
             "park-slope-dscr-loans",
             "crown-heights-heloc",
             "bed-stuy-brownstone-heloc",
         ],
+        "service_hubs": ["investment-property-heloc", "dscr-loans"],
         "cta_copy": (
             "Open HomeWorth with the Williamsburg or Greenpoint rental address, or call to talk "
             "through condo versus townhouse rules, vacancy, and whether the investor first mortgage should stay."
@@ -940,11 +1064,38 @@ PAGES: dict[str, dict] = {
                 ),
             },
         ],
+        "illustrative_scenarios": [
+            {
+                "title": "Example: brownstone renovation, HELOC versus cash-out",
+                "body": (
+                    "Illustrative example, not a quote: a Bed-Stuy brownstone in 11216 needs facade "
+                    "and interior work. If the first mortgage still fits, a HELOC or fixed home-equity "
+                    "loan can be compared with a cash-out refinance that would replace that first lien."
+                ),
+            },
+            {
+                "title": "Example: 2-family multi-unit upgrade",
+                "body": (
+                    "Illustrative example, not a quote: an owner of a 2-family in 11221 wants to "
+                    "update kitchens in both units over several months. Draw timing matters. A "
+                    "revolving line and a one-time cash-out do not fund a multi-unit project the same way."
+                ),
+            },
+            {
+                "title": "Example: 3-family limestone, occupancy stated first",
+                "body": (
+                    "Illustrative example, not a quote: a 3-family limestone in 11233 may be "
+                    "owner-occupied or held as a rental. Occupancy decides which HELOC, home-equity, "
+                    "or cash-out path can be reviewed. This example is not a rate or approval."
+                ),
+            },
+        ],
         "related": [
             "crown-heights-heloc",
             "east-flatbush-home-equity",
             "park-slope-dscr-loans",
         ],
+        "service_hubs": ["heloc", "dscr-loans"],
         "cta_copy": (
             "Open HomeWorth with the Bed-Stuy address, or call to compare a HELOC, a fixed home-equity "
             "loan, and a cash-out refinance against the first mortgage already on the brownstone."
@@ -1128,11 +1279,38 @@ PAGES: dict[str, dict] = {
                 ),
             },
         ],
+        "illustrative_scenarios": [
+            {
+                "title": "Example: East Flatbush 2-family, closed-end second mortgage",
+                "body": (
+                    "Illustrative example, not a quote: an owner of a 2-family in 11203 needs a "
+                    "known lump sum and wants the first mortgage to stay. A closed-end second "
+                    "mortgage is compared with a HELOC. Combined loan-to-value and occupancy still apply."
+                ),
+            },
+            {
+                "title": "Example: Flatbush first-time buyer, owner-occupied 2-family",
+                "body": (
+                    "Illustrative example, not a quote: a first-time buyer in 11226 will live in "
+                    "one unit of a 2-family and rent the other. Occupancy, down-payment source, and "
+                    "whether rent can be counted depend on the program. An automated finding is one input."
+                ),
+            },
+            {
+                "title": "Example: 3-family refinance with non-traditional income",
+                "body": (
+                    "Illustrative example, not a quote: a 11210 owner of a 3-family is paid through "
+                    "mixed deposits rather than a single W-2. A refinance or equity request can still "
+                    "be reviewed when the income can be documented in a form the program accepts."
+                ),
+            },
+        ],
         "related": [
             "borough-park-self-employed-mortgage",
             "bed-stuy-brownstone-heloc",
             "crown-heights-heloc",
         ],
+        "service_hubs": ["heloc", "self-employed-mortgages"],
         "cta_copy": (
             "Open HomeWorth with the East Flatbush or Flatbush address, or call to talk through a "
             "second mortgage, a HELOC, or a purchase file that did not clear automated underwriting."
@@ -1147,13 +1325,751 @@ PAGES: dict[str, dict] = {
 }
 
 
+SERVICE_HUBS: dict[str, dict] = {
+    "heloc": {
+        "slug": "heloc",
+        "path": "/brooklyn/heloc",
+        "nav_label": "Brooklyn HELOCs",
+        "hub_blurb": (
+            "Home equity lines of credit for Brooklyn owners who want to keep an existing first "
+            "mortgage, including automated valuation options, interest-only draw periods, lines "
+            "up to $750,000, self-employed reviews, and investment-property HELOCs where eligible."
+        ),
+        "title": "Brooklyn HELOC | Keep Your First Mortgage | HomeWorth",
+        "description": (
+            "Brooklyn HELOC options for 1–4 family owners: second-lien lines that can leave a first "
+            "mortgage in place, automated valuation where eligible, interest-only draw periods, "
+            "lines up to $750,000, self-employed documentation, and investment-property HELOCs."
+        ),
+        "h1": "Brooklyn HELOCs that can leave the first mortgage in place",
+        "eyebrow": "Brooklyn HELOC · HomeWorth",
+        "kicker": "Loan-type hub: revolving home equity, not a refinance",
+        "hero_lead": (
+            "HELOC options for Brooklyn homeowners and investors who want to review equity without replacing the first mortgage."
+        ),
+        "glance": {
+            "place": "Brooklyn neighborhoods, NYC boroughs, and NY / NJ / CT / FL files where licensed",
+            "angle": "Second-lien HELOC that can leave the first mortgage in place",
+            "property": "1–4 family homes, townhouses, and eligible investment properties",
+        },
+        "intro": [
+            (
+                "A home equity line of credit is typically a second lien. For a Brooklyn owner who "
+                "already has a first mortgage, the HELOC conversation is about remaining equity, "
+                "combined loan-to-value, occupancy, and whether a revolving line fits the cash need. "
+                "The first-mortgage rate and remaining term can stay as they are when the file meets "
+                "program rules."
+            ),
+            (
+                "Where eligible, revolving lines up to $750,000 may be available. Interest-only "
+                "payments during a draw period, automated or virtual appraisal options, self-employed "
+                "income reviews, and investment-property HELOCs may also be available. Those features "
+                "are program-specific. They are not automatic on every Brooklyn file. Neighborhood "
+                "guides for Crown Heights, Bedford-Stuyvesant, Williamsburg, and East Flatbush cover "
+                "the local housing stock behind this product."
+            ),
+        ],
+        "scenarios_heading": "Brooklyn HELOC situations this hub is written for",
+        "scenarios": [
+            {
+                "title": "Owner-occupied 1–4 family, first mortgage kept",
+                "body": (
+                    "A household on a Crown Heights limestone, a Bed-Stuy brownstone, or an East "
+                    "Flatbush two-family may have equity behind a first mortgage they want to keep. "
+                    "A HELOC can be reviewed as a separate line for repairs, reserves, or a staged "
+                    "project, subject to eligibility."
+                ),
+            },
+            {
+                "title": "Self-employed owner who needs a line, not a new first loan",
+                "body": (
+                    "Some Brooklyn owners are paid through a business. A self-employed HELOC review "
+                    "may use tax returns, bank statements, or another allowed document set where "
+                    "eligible. Alternative documentation changes how income is read. It does not "
+                    "remove credit or property requirements."
+                ),
+            },
+            {
+                "title": "Investment property HELOC behind an investor first mortgage",
+                "body": (
+                    "A Williamsburg condo or a Crown Heights 2–4 family held as a rental can be a "
+                    "different HELOC file from a primary residence. Occupancy, vacancy, and condo "
+                    "association rules matter. The investment-property HELOC hub covers that path "
+                    "in more detail."
+                ),
+            },
+        ],
+        "how_heading": "How a Brooklyn HELOC review usually proceeds",
+        "how_intro": (
+            "The sequence stays on the existing first lien and the equity behind it."
+        ),
+        "how_steps": [
+            {
+                "title": "Start with the address, occupancy, and first-mortgage balance",
+                "body": (
+                    "Share the Brooklyn address, whether the building is 1–4 family, and the current "
+                    "first-mortgage balance. The review looks at equity behind that loan."
+                ),
+            },
+            {
+                "title": "Match occupancy to a primary or investment HELOC path",
+                "body": (
+                    "A primary residence and a rental are underwritten differently. Say whether you "
+                    "live in the house, rent part of it, or hold it only as a rental."
+                ),
+            },
+            {
+                "title": "Ask which valuation and payment options apply",
+                "body": (
+                    "Where eligible, an automated or virtual appraisal may be used, and interest-only "
+                    "payments may be available on the drawn balance during the draw period. Those "
+                    "features depend on the program and the property."
+                ),
+            },
+            {
+                "title": "Draw only what the project needs",
+                "body": (
+                    "A revolving line lets an owner borrow, repay, and borrow again up to the approved "
+                    "limit, where the program allows it. A $750,000 figure is a program ceiling, not "
+                    "an amount every owner will receive."
+                ),
+            },
+        ],
+        "compare_heading": "HELOC versus cash-out refinance on a Brooklyn house",
+        "compare_body": (
+            "A cash-out refinance replaces the first mortgage. That can make sense when the current "
+            "first loan should be replaced anyway. It also gives up the existing first-lien rate and "
+            "resets the loan. A HELOC typically adds a second lien so the first mortgage can remain. "
+            "Bed-Stuy owners who want that comparison on a brownstone can use the Bedford-Stuyvesant "
+            "guide. This hub does not quote rates."
+        ),
+        "faqs": [
+            {
+                "q": "Can a Brooklyn HELOC leave my existing first mortgage in place?",
+                "a": (
+                    "Often that is the point of the HELOC review. A home equity line is typically a "
+                    "second lien, so the existing first mortgage can remain if combined loan-to-value, "
+                    "credit, occupancy, and property type meet program rules. Eligibility is decided "
+                    "on the full file."
+                ),
+            },
+            {
+                "q": "Are Brooklyn HELOC lines up to $750,000 available?",
+                "a": (
+                    "Where eligible, revolving HELOC lines up to $750,000 may be available. The "
+                    "approved amount depends on value, existing liens, credit, income or another "
+                    "qualifying method, and the property. The ceiling is not an amount every owner receives."
+                ),
+            },
+            {
+                "q": "Can an automated or virtual appraisal be used on a Brooklyn HELOC?",
+                "a": (
+                    "Some HELOC programs allow an automated or virtual appraisal instead of a "
+                    "traditional appraisal, where eligible. Whether that option applies depends on "
+                    "the property, the line amount, and current program rules."
+                ),
+            },
+            {
+                "q": "Do Brooklyn HELOCs offer an interest-only draw period?",
+                "a": (
+                    "Interest-only payments on the drawn balance may be available during a draw "
+                    "period, where the program allows them. After the draw period, repayment terms "
+                    "follow the note. Payment structure is product-specific."
+                ),
+            },
+            {
+                "q": "Can I open a HELOC on a Brooklyn investment property?",
+                "a": (
+                    "Investment-property HELOCs may be reviewed where eligible. Occupancy as a rental, "
+                    "vacancy, condo rules, and combined loan-to-value can differ from a primary "
+                    "residence. See the investment-property HELOC hub and the Williamsburg guide."
+                ),
+            },
+        ],
+        "related_neighborhoods": [
+            "crown-heights-heloc",
+            "bed-stuy-brownstone-heloc",
+            "williamsburg-investment-property-heloc",
+            "east-flatbush-home-equity",
+            "borough-park-self-employed-mortgage",
+            "park-slope-dscr-loans",
+        ],
+        "related_hubs": [
+            "investment-property-heloc",
+            "self-employed-mortgages",
+            "dscr-loans",
+        ],
+        "cta_copy": (
+            "Open HomeWorth with the Brooklyn address, or call to talk through occupancy and whether "
+            "the first mortgage should stay in place."
+        ),
+        "start_source": "geo-brooklyn-heloc",
+        "service_type": "Home equity line of credit",
+        "area_served": [
+            {"name": "Brooklyn", "zips": ["11213", "11216", "11221", "11233", "11203"]},
+        ],
+    },
+    "dscr-loans": {
+        "slug": "dscr-loans",
+        "path": "/brooklyn/dscr-loans",
+        "nav_label": "Brooklyn DSCR loans",
+        "hub_blurb": (
+            "DSCR rental property loans for Brooklyn investors who want qualification based mainly "
+            "on the property's rent rather than personal tax-return income."
+        ),
+        "title": "Brooklyn DSCR Loans | Rental Property Cash Flow | HomeWorth",
+        "description": (
+            "Brooklyn DSCR rental property loans for 1–4 unit brownstones, townhouses, and small "
+            "multifamily buildings, qualified primarily on property cash flow in Park Slope, "
+            "Williamsburg, Bed-Stuy, Crown Heights, and nearby neighborhoods."
+        ),
+        "h1": "Brooklyn DSCR loans qualified mainly on rental cash flow",
+        "eyebrow": "Brooklyn DSCR · HomeWorth",
+        "kicker": "Loan-type hub: qualify the rental on its own rent",
+        "hero_lead": (
+            "DSCR rental property loans for Brooklyn investors whose buildings collect rent that can be compared with the proposed payment."
+        ),
+        "glance": {
+            "place": "Brooklyn rental neighborhoods, including Park Slope, Williamsburg, Bed-Stuy, and Crown Heights",
+            "angle": "DSCR loan qualified mainly on property cash flow",
+            "property": "1–4 unit brownstones, townhouses, condos, and small multifamily rentals",
+        },
+        "intro": [
+            (
+                "A DSCR loan looks first at whether a rental's rent covers the proposed housing "
+                "payment, using a debt-service coverage ratio. Personal tax returns are not the main "
+                "qualifying tool on that path. Brooklyn investors often have complex returns even "
+                "when a Park Slope brownstone, a Williamsburg condo, or a Bed-Stuy 2–4 family "
+                "collects enough rent to carry the debt."
+            ),
+            (
+                "DSCR is usually a first-lien mortgage used to buy a rental or replace its main "
+                "loan. It is not the same product as an investment-property HELOC, which is a line "
+                "that can sit behind an existing investor mortgage. Neighborhood guides for Park "
+                "Slope and Williamsburg cover local unit mix, vacancy, and condo versus townhouse rules."
+            ),
+        ],
+        "scenarios_heading": "Brooklyn rental files that usually start as a DSCR question",
+        "scenarios": [
+            {
+                "title": "1–4 unit brownstone or townhouse held as a rental",
+                "body": (
+                    "A Park Slope or Bed-Stuy brownstone with one to four units can be reviewed as "
+                    "a DSCR rental if leases or market rent support the payment. The question is "
+                    "coverage on that building."
+                ),
+            },
+            {
+                "title": "Investor with several properties and busy personal returns",
+                "body": (
+                    "Some Brooklyn owners hold more than one rental. Personal returns may include "
+                    "depreciation and other properties. DSCR underwriting can keep the conversation "
+                    "on this building's rent and proposed payment, where the program allows it."
+                ),
+            },
+            {
+                "title": "Purchase or refinance of the rental's main loan",
+                "body": (
+                    "Buying another Brooklyn rental, or replacing the first mortgage on a Crown "
+                    "Heights or Williamsburg rental, is a DSCR first-lien question. Tapping equity "
+                    "while keeping that first mortgage is an investment HELOC question."
+                ),
+            },
+        ],
+        "how_heading": "How a Brooklyn DSCR review usually proceeds",
+        "how_intro": (
+            "DSCR is a property-cash-flow test. The steps stay on the rental, not on a primary-residence income package."
+        ),
+        "how_steps": [
+            {
+                "title": "Identify the building and the rent",
+                "body": (
+                    "Share the Brooklyn address, unit count, and whether each unit is leased. Current "
+                    "leases, or a rent estimate the program accepts, are the starting point for coverage."
+                ),
+            },
+            {
+                "title": "Compare rent to the proposed payment",
+                "body": (
+                    "The DSCR calculation asks whether rental income covers principal, interest, "
+                    "taxes, insurance, and association dues as the program defines the payment. The "
+                    "exact threshold is product-specific."
+                ),
+            },
+            {
+                "title": "Decide purchase, refinance, or a separate equity line",
+                "body": (
+                    "Buying a rental, refinancing a DSCR loan, and opening an investment HELOC are "
+                    "separate requests. Say which one you need so the review does not mix a cash-flow "
+                    "mortgage with a second-lien line."
+                ),
+            },
+            {
+                "title": "Confirm reserves, credit, and property condition",
+                "body": (
+                    "Even when personal income is not the main qualifier, DSCR programs still review "
+                    "credit, reserves, valuation, and whether the brownstone, condo, or townhouse "
+                    "meets property standards."
+                ),
+            },
+        ],
+        "compare_heading": "DSCR financing versus an investment-property HELOC in Brooklyn",
+        "compare_body": (
+            "A DSCR loan is usually a first-lien mortgage on the rental, sized and qualified on that "
+            "property's cash flow. An investment-property HELOC is a line that can sit behind an "
+            "existing investor mortgage so that first loan stays in place. Use DSCR when you need to "
+            "buy or replace the rental's main financing. Ask about a HELOC when the first mortgage "
+            "should stay and you only need access to equity. They are not interchangeable."
+        ),
+        "faqs": [
+            {
+                "q": "What is a DSCR loan for a Brooklyn rental property?",
+                "a": (
+                    "DSCR means debt-service coverage ratio. On a Brooklyn rental, the lender compares "
+                    "the property's rent with the proposed housing payment. If coverage meets the "
+                    "program minimum, the loan can be reviewed primarily on that cash flow rather "
+                    "than on the investor's personal tax-return income."
+                ),
+            },
+            {
+                "q": "Can I qualify a Brooklyn rental without using personal tax returns as the main income?",
+                "a": (
+                    "That is the usual reason investors ask about DSCR. Where eligible, the property's "
+                    "cash flow is the primary income test. Credit, reserves, and property review still "
+                    "apply. DSCR is not a no-document loan."
+                ),
+            },
+            {
+                "q": "Do DSCR loans work for 2–4 unit buildings in Brooklyn?",
+                "a": (
+                    "Brooklyn DSCR reviews on this hub are aimed at 1–4 unit brownstones, townhouses, "
+                    "condos, and small multifamily buildings. Unit count, lease status, and whether "
+                    "the borrower occupies a unit all matter."
+                ),
+            },
+            {
+                "q": "Does a vacant Brooklyn rental still qualify for DSCR?",
+                "a": (
+                    "Vacancy changes the cash-flow picture. Some DSCR programs can use a market-rent "
+                    "estimate when a unit is empty; others want a lease in place. The rent source the "
+                    "program accepts is the deciding detail."
+                ),
+            },
+            {
+                "q": "Is a DSCR loan the same as an investment-property HELOC?",
+                "a": (
+                    "No. DSCR is typically first-lien financing for a purchase or refinance of the "
+                    "rental. An investment-property HELOC is typically a second lien used when the "
+                    "existing investor mortgage should stay in place."
+                ),
+            },
+        ],
+        "related_neighborhoods": [
+            "park-slope-dscr-loans",
+            "williamsburg-investment-property-heloc",
+            "bed-stuy-brownstone-heloc",
+            "crown-heights-heloc",
+            "east-flatbush-home-equity",
+            "borough-park-self-employed-mortgage",
+        ],
+        "related_hubs": [
+            "investment-property-heloc",
+            "heloc",
+            "self-employed-mortgages",
+        ],
+        "cta_copy": (
+            "Open HomeWorth with the Brooklyn rental address, or call to talk through unit count, "
+            "rent coverage, and whether DSCR or an investment HELOC is the right first question."
+        ),
+        "start_source": "geo-brooklyn-dscr",
+        "service_type": "DSCR rental property loan",
+        "area_served": [
+            {"name": "Brooklyn", "zips": ["11215", "11217", "11211", "11216"]},
+        ],
+    },
+    "self-employed-mortgages": {
+        "slug": "self-employed-mortgages",
+        "path": "/brooklyn/self-employed-mortgages",
+        "nav_label": "Brooklyn self-employed mortgages",
+        "hub_blurb": (
+            "Bank-statement, Non-QM, and self-employed mortgage or HELOC options for Brooklyn "
+            "business owners whose tax returns do not show full cash flow."
+        ),
+        "title": "Brooklyn Self-Employed & Bank-Statement Mortgages | HomeWorth",
+        "description": (
+            "Bank-statement, self-employed, and Non-QM mortgage options for Brooklyn business owners "
+            "in Borough Park, Crown Heights, East Flatbush, and nearby neighborhoods whose tax "
+            "returns do not capture full cash flow."
+        ),
+        "h1": "Brooklyn self-employed and bank-statement mortgages",
+        "eyebrow": "Brooklyn self-employed · HomeWorth",
+        "kicker": "Loan-type hub: document cash flow when tax returns understate it",
+        "hero_lead": (
+            "Bank-statement, Non-QM, and self-employed HELOC options for Brooklyn owners whose tax returns understate cash flow."
+        ),
+        "glance": {
+            "place": "Brooklyn neighborhoods with many owner-operators, including Borough Park, Crown Heights, and East Flatbush",
+            "angle": "Bank-statement, Non-QM, and self-employed HELOC or mortgage",
+            "property": "1–4 family and owner-occupied multi-family homes",
+        },
+        "intro": [
+            (
+                "Conventional underwriting leans on tax returns. After legitimate business deductions, "
+                "those returns can show less income than a Brooklyn household actually uses to carry "
+                "a 1–4 family or owner-occupied multi-family home. Borough Park and Midwood have a "
+                "high concentration of owner-operators. Crown Heights and East Flatbush files also "
+                "include mixed deposits and contract income."
+            ),
+            (
+                "This hub is about alternative documentation, not about skipping underwriting. Where "
+                "eligible, bank-statement mortgages, other Non-QM paths, and self-employed HELOC "
+                "reviews can look at deposits and business cash flow instead of relying only on W-2s "
+                "or tax-return net income. Traditional full-doc loans remain an option when the "
+                "returns already support the request. The Borough Park neighborhood guide covers "
+                "local property types in more detail."
+            ),
+        ],
+        "scenarios_heading": "Brooklyn self-employed files that usually need a documentation review",
+        "scenarios": [
+            {
+                "title": "Business owner whose returns are reduced by write-offs",
+                "body": (
+                    "A Borough Park or Midwood owner may run payroll, inventory, and vehicle costs "
+                    "through the business. A bank-statement review, where eligible, looks at deposits "
+                    "over a set period rather than treating the tax-return bottom line as the only "
+                    "income story."
+                ),
+            },
+            {
+                "title": "Self-employed HELOC while the first mortgage stays",
+                "body": (
+                    "Some owners do not want a new first mortgage. They want a line against equity "
+                    "in a Crown Heights or East Flatbush home. Self-employed HELOC programs may use "
+                    "alternative income documents where eligible."
+                ),
+            },
+            {
+                "title": "Purchase or refinance with non-traditional income",
+                "body": (
+                    "An East Flatbush or Flatbush buyer may have mixed deposits or contract income "
+                    "that a standard W-2 package does not capture cleanly. The file can still be "
+                    "reviewed when the income can be documented in a form the program accepts."
+                ),
+            },
+        ],
+        "how_heading": "How a Brooklyn self-employed mortgage review usually proceeds",
+        "how_intro": (
+            "The work is matching the income documents you actually have to a program that is allowed to read them."
+        ),
+        "how_steps": [
+            {
+                "title": "Separate tax-return income from deposit history",
+                "body": (
+                    "Bring a clear picture of how the business is paid: personal accounts, business "
+                    "accounts, or a mix. The review starts with what a conventional underwriter would "
+                    "see, then whether a bank-statement or other Non-QM path is a better fit."
+                ),
+            },
+            {
+                "title": "Choose purchase, refinance, or HELOC",
+                "body": (
+                    "A purchase, a refinance of an existing Brooklyn home, and a HELOC behind a "
+                    "current mortgage are three different requests. Self-employed documentation can "
+                    "apply to more than one of them, where eligible."
+                ),
+            },
+            {
+                "title": "Confirm the property is 1–4 family or owner-occupied multi-family",
+                "body": (
+                    "These programs are discussed here for 1–4 family homes and owner-occupied "
+                    "multi-family houses typical of Brooklyn neighborhoods. Larger or purely "
+                    "commercial buildings are a different conversation."
+                ),
+            },
+            {
+                "title": "Expect a full credit and property review",
+                "body": (
+                    "Alternative documentation changes how income is read. It does not remove credit, "
+                    "equity, occupancy, or property-condition requirements. Terms depend on the "
+                    "borrower and the house."
+                ),
+            },
+        ],
+        "compare_heading": "Bank-statement and Non-QM versus a standard W-2 mortgage in Brooklyn",
+        "compare_body": (
+            "A standard mortgage usually wants W-2s, pay stubs, and tax returns that already support "
+            "the payment. A bank-statement or other Non-QM loan is built for borrowers whose "
+            "qualifying income is clearer in deposits than in taxable net income. Neither path is "
+            "automatically cheaper. The right file is the one whose documents match the program. If "
+            "the tax returns already work, a conventional loan may still be the cleaner review."
+        ),
+        "faqs": [
+            {
+                "q": "Can I qualify for a Brooklyn mortgage if I am self-employed?",
+                "a": (
+                    "Self-employed purchase, refinance, and HELOC reviews are available where eligible. "
+                    "The lender still needs a supportable income picture, which may come from tax "
+                    "returns, bank statements, or another allowed document set."
+                ),
+            },
+            {
+                "q": "What is a bank-statement mortgage for a Brooklyn business owner?",
+                "a": (
+                    "A bank-statement mortgage is a Non-QM path that can qualify income from personal "
+                    "or business deposits over a stated period, instead of relying only on tax-return "
+                    "net income. Program rules set the statement window and how deposits are counted."
+                ),
+            },
+            {
+                "q": "Do I need W-2s if my Brooklyn tax returns show lower income after deductions?",
+                "a": (
+                    "Not every eligible path requires W-2s. Some bank-statement and Non-QM programs "
+                    "are built for borrowers without traditional wage documents. Other programs still "
+                    "want returns even if they also review statements."
+                ),
+            },
+            {
+                "q": "Can a self-employed Brooklyn owner open a HELOC?",
+                "a": (
+                    "Self-employed HELOC reviews are available where eligible. Being self-employed "
+                    "does not by itself approve or decline the line. Income documentation, credit, "
+                    "occupancy, and combined loan-to-value still apply."
+                ),
+            },
+            {
+                "q": "Is a Non-QM loan the same as a conventional Brooklyn mortgage?",
+                "a": (
+                    "No. Conventional loans follow agency documentation and income rules. Non-QM "
+                    "loans, including many bank-statement programs, use a different rule set. They "
+                    "still require underwriting. They are an alternative path, not a waiver of qualification."
+                ),
+            },
+        ],
+        "related_neighborhoods": [
+            "borough-park-self-employed-mortgage",
+            "crown-heights-heloc",
+            "east-flatbush-home-equity",
+            "bed-stuy-brownstone-heloc",
+            "park-slope-dscr-loans",
+            "williamsburg-investment-property-heloc",
+        ],
+        "related_hubs": [
+            "heloc",
+            "dscr-loans",
+            "investment-property-heloc",
+        ],
+        "cta_copy": (
+            "Open HomeWorth with the Brooklyn address, or call to talk through self-employed "
+            "documents, bank statements, and whether a HELOC or mortgage fits."
+        ),
+        "start_source": "geo-brooklyn-self-employed",
+        "service_type": "Self-employed and bank-statement mortgage",
+        "area_served": [
+            {"name": "Brooklyn", "zips": ["11219", "11204", "11230", "11203"]},
+        ],
+    },
+    "investment-property-heloc": {
+        "slug": "investment-property-heloc",
+        "path": "/brooklyn/investment-property-heloc",
+        "nav_label": "NYC & Brooklyn investment property HELOCs",
+        "hub_blurb": (
+            "Investment-property HELOCs for NYC and Brooklyn rental owners who want to tap equity "
+            "without refinancing an existing investor first mortgage, including vacant rentals where eligible."
+        ),
+        "title": "NYC & Brooklyn Investment Property HELOC | HomeWorth",
+        "description": (
+            "Investment-property HELOC options for NYC and Brooklyn condo, townhouse, and 1–4 family "
+            "rental owners in Williamsburg, Park Slope, Bed-Stuy, Crown Heights, and nearby areas "
+            "who want to tap equity without refinancing an investor mortgage."
+        ),
+        "h1": "NYC and Brooklyn investment-property HELOCs",
+        "eyebrow": "Investment property HELOC · NYC & Brooklyn",
+        "kicker": "Loan-type hub: tap rental equity without rewriting the investor first mortgage",
+        "hero_lead": (
+            "Investment-property HELOC options for NYC and Brooklyn rental owners who want to keep an existing investor mortgage."
+        ),
+        "glance": {
+            "place": "NYC five boroughs, with Brooklyn guides for Williamsburg, Park Slope, Bed-Stuy, and Crown Heights",
+            "angle": "Investment-property HELOC behind an existing investor first mortgage",
+            "property": "Condo, townhouse, mixed-use, and 1–4 family rentals",
+        },
+        "intro": [
+            (
+                "An investment-property HELOC is a line that can sit behind an existing investor "
+                "first mortgage so equity can be used without replacing that loan, where eligible. "
+                "NYC and Brooklyn rentals include Williamsburg condos, Greenpoint townhouses, Park "
+                "Slope brownstones, and Crown Heights or Bed-Stuy 2–4 family houses. Many of those "
+                "properties already have investor mortgages the owner does not want to refinance."
+            ),
+            (
+                "Vacant investment properties may be considered where the program allows them. Condo "
+                "HELOC rules can be tighter than 1–4 family rules. DSCR financing is the companion "
+                "path when the investor needs a new or replacement rental mortgage qualified on "
+                "property cash flow rather than a second-lien line. Primary-residence HELOC rules "
+                "should not be assumed on a rental."
+            ),
+        ],
+        "scenarios_heading": "NYC and Brooklyn rental files that need an investment HELOC review",
+        "scenarios": [
+            {
+                "title": "Condo investor who wants equity, not a new first mortgage",
+                "body": (
+                    "A Williamsburg condo held as a rental may have appreciated while the investor "
+                    "mortgage stayed in place. Condo HELOC rules can include warrantability, "
+                    "association documents, and investor occupancy."
+                ),
+            },
+            {
+                "title": "Vacant investment property between tenants",
+                "body": (
+                    "A Greenpoint, Park Slope, or wider Brooklyn rental can sit empty during turnover "
+                    "or renovation. Some investment HELOC programs consider vacant investment "
+                    "properties where eligible; others want a lease."
+                ),
+            },
+            {
+                "title": "2–4 family rental that may need DSCR instead",
+                "body": (
+                    "If the investor is buying a Bed-Stuy or Crown Heights 2–4 family, or refinancing "
+                    "the main loan, DSCR may be the first-lien tool. The HELOC is for equity behind "
+                    "a mortgage that should stay."
+                ),
+            },
+        ],
+        "how_heading": "How an NYC or Brooklyn investment-property HELOC review usually proceeds",
+        "how_intro": (
+            "Start by saying whether the property is a condo, townhouse, mixed-use building, or 1–4 family house, and whether it is leased or vacant."
+        ),
+        "how_steps": [
+            {
+                "title": "Name the collateral type",
+                "body": (
+                    "Condo, townhouse, mixed-use, and 1–4 family rentals are not reviewed the same "
+                    "way. Williamsburg condo associations and Brooklyn townhouse lots raise different "
+                    "property questions even when the loan goal is identical."
+                ),
+            },
+            {
+                "title": "Keep or replace the investor first mortgage",
+                "body": (
+                    "If the existing investor rate and term should stay, the HELOC path is the one "
+                    "to review. If the first mortgage itself needs to be replaced or the property is "
+                    "being purchased, DSCR is usually the first-lien path."
+                ),
+            },
+            {
+                "title": "Disclose vacancy and renovation status",
+                "body": (
+                    "A vacant investment property may still be eligible for some HELOC programs. Say "
+                    "whether the unit is between tenants, under renovation, or leased."
+                ),
+            },
+            {
+                "title": "Use equity for the next rental step",
+                "body": (
+                    "Investors often want capital for another down payment, a unit refresh, or "
+                    "reserves. The line still has to meet investment-property eligibility."
+                ),
+            },
+        ],
+        "compare_heading": "Investment HELOC versus DSCR on an NYC or Brooklyn rental",
+        "compare_body": (
+            "Choose the investment HELOC conversation when the rental already has a first mortgage "
+            "you intend to keep and you want a line against remaining equity. Choose the DSCR "
+            "conversation when you are buying the rental or replacing its main loan and want "
+            "qualification based mainly on rent. A condo may fit one path and miss the other. "
+            "Vacancy can do the same. The property type and the lien you want to keep decide the "
+            "order of the review."
+        ),
+        "faqs": [
+            {
+                "q": "Can I get a HELOC on a Brooklyn or NYC investment condo?",
+                "a": (
+                    "Some programs allow HELOCs on investment condos; many are stricter than 1–4 "
+                    "family lines. Association eligibility, investor occupancy, and combined "
+                    "loan-to-value all matter. An investment condo HELOC is not reviewed as a "
+                    "primary-residence line."
+                ),
+            },
+            {
+                "q": "Are vacant investment properties in Brooklyn eligible for a HELOC?",
+                "a": (
+                    "Vacant investment properties may be eligible where the HELOC program allows "
+                    "them. Other programs require a lease. Vacancy can change valuation, reserves, "
+                    "and whether the line can be offered at all."
+                ),
+            },
+            {
+                "q": "Can I tap rental equity without refinancing my investor first mortgage?",
+                "a": (
+                    "That is the HELOC use case on this hub. Where eligible, a second-lien line can "
+                    "leave the existing investor mortgage in place. Combined liens still have to fit "
+                    "program limits. If the first mortgage itself needs to change, a refinance or "
+                    "DSCR loan is the other path."
+                ),
+            },
+            {
+                "q": "Do investment-property HELOCs work on Brooklyn 2–4 family rentals?",
+                "a": (
+                    "Where eligible, 2–4 family rentals in neighborhoods such as Crown Heights, "
+                    "Bed-Stuy, and East Flatbush can be reviewed for an investment-property HELOC. "
+                    "Unit count, lease status, and occupancy as a rental all matter."
+                ),
+            },
+            {
+                "q": "Are NYC townhouses treated differently from condos for an investment-property HELOC?",
+                "a": (
+                    "Yes. A Greenpoint or Park Slope townhouse is typically reviewed more like a "
+                    "1–4 family or townhouse property, while a Williamsburg condo brings association "
+                    "and project eligibility into the file."
+                ),
+            },
+        ],
+        "related_neighborhoods": [
+            "williamsburg-investment-property-heloc",
+            "park-slope-dscr-loans",
+            "bed-stuy-brownstone-heloc",
+            "crown-heights-heloc",
+            "east-flatbush-home-equity",
+            "borough-park-self-employed-mortgage",
+        ],
+        "related_hubs": [
+            "dscr-loans",
+            "heloc",
+            "self-employed-mortgages",
+        ],
+        "cta_copy": (
+            "Open HomeWorth with the rental address, or call to talk through condo versus townhouse "
+            "rules, vacancy, and whether the investor first mortgage should stay."
+        ),
+        "start_source": "geo-brooklyn-investment-heloc",
+        "service_type": "Investment property HELOC",
+        "area_served": [
+            {"name": "Brooklyn", "zips": ["11211", "11249", "11222", "11215"]},
+        ],
+    },
+}
+
+
 def page_by_slug(slug: str) -> dict | None:
     return PAGES.get(slug)
 
 
+def service_by_slug(slug: str) -> dict | None:
+    return SERVICE_HUBS.get(slug)
+
+
 def all_geo_paths() -> list[str]:
-    return [HUB["path"], *[page["path"] for page in PAGES.values()]]
+    return [
+        HUB["path"],
+        *[hub["path"] for hub in SERVICE_HUBS.values()],
+        *[page["path"] for page in PAGES.values()],
+    ]
 
 
 def sitemap_paths() -> list[str]:
     return ["/", "/start", *all_geo_paths()]
+
+
+def same_as_urls() -> list[str]:
+    return [url for url in SAME_AS if url]

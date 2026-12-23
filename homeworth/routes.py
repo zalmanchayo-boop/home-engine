@@ -12,7 +12,13 @@ import v1
 from .brand import BRAND, cta_message
 from .config import base_url
 from .fmt import money, rate
-from .geo_pages import page_brooklyn_hub, page_geo_neighborhood, robots_txt, sitemap_xml
+from .geo_pages import (
+    llms_txt,
+    page_brooklyn_child,
+    page_brooklyn_hub,
+    robots_txt,
+    sitemap_xml,
+)
 from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start, page_unsubscribe
 from .services.suppression import resubscribe, suppress_by_token
 from .report import assumptions_from_body, build_report
@@ -301,7 +307,7 @@ def brooklyn_hub():
 
 @router.get("/brooklyn/{slug}", response_class=HTMLResponse)
 def brooklyn_neighborhood(slug: str):
-    html = page_geo_neighborhood(slug)
+    html = page_brooklyn_child(slug)
     if html is None:
         return HTMLResponse(page_not_found(), status_code=404)
     return HTMLResponse(html)
@@ -315,6 +321,11 @@ def sitemap():
 @router.get("/robots.txt")
 def robots():
     return Response(robots_txt(), media_type="text/plain")
+
+
+@router.get("/llms.txt")
+def llms():
+    return Response(llms_txt(), media_type="text/plain; charset=utf-8")
 
 
 @router.get("/claim/{token}", response_class=HTMLResponse)
