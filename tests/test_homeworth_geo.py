@@ -32,7 +32,26 @@ BANNED = (
 NEIGHBORHOOD_PATHS = [page["path"] for page in PAGES.values()]
 SERVICE_PATHS = [hub["path"] for hub in SERVICE_HUBS.values()]
 ALL_HTML_PATHS = ["/brooklyn", *SERVICE_PATHS, *NEIGHBORHOOD_PATHS]
-NMLS_SAME_AS = "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411"
+VERIFIED_SAME_AS = [
+    "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411",
+    "https://www.linkedin.com/in/zalman-chayo-a85519167",
+    "https://x.com/Zalmanchayo",
+    "https://mfmbankers.com/loanofficers/zalman-chayo/",
+    "https://www.google.com/maps?cid=17329620819162843282",
+    "https://maps.apple.com/place?place-id=IAAC020BDEC05C0EE",
+]
+X_SAME_AS = "https://x.com/Zalmanchayo"
+
+
+def _assert_verified_same_as(test: unittest.TestCase, lender: dict) -> None:
+    test.assertEqual(lender["sameAs"], VERIFIED_SAME_AS)
+    test.assertEqual(lender["sameAs"], SAME_AS)
+    for url in VERIFIED_SAME_AS:
+        test.assertIn(url, lender["sameAs"])
+
+
+def _html_without_verified_x_profile(html: str) -> str:
+    return html.replace(X_SAME_AS, "")
 
 
 class _JsonLdParser(HTMLParser):
@@ -81,6 +100,24 @@ class BrooklynGeoTests(unittest.TestCase):
     def setUpClass(cls):
         cls.client = TestClient(server.app)
 
+    def test_verified_same_as_urls_render_in_json_ld(self):
+        paths = [
+            "/brooklyn",
+            next(iter(SERVICE_HUBS.values()))["path"],
+            next(iter(PAGES.values()))["path"],
+        ]
+        for path in paths:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            schemas = _json_ld(response.text)
+            lender = next(
+                item
+                for item in schemas
+                if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
+            )
+            self.assertIn("FinancialService", lender["@type"])
+            _assert_verified_same_as(self, lender)
+
     def test_hub_and_neighborhood_pages_are_server_rendered(self):
         hub = self.client.get("/brooklyn")
         self.assertEqual(hub.status_code, 200)
@@ -102,8 +139,7 @@ class BrooklynGeoTests(unittest.TestCase):
             for item in hub_schemas
             if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
         )
-        self.assertIn(NMLS_SAME_AS, hub_lender["sameAs"])
-        self.assertEqual(hub_lender["sameAs"], SAME_AS)
+        _assert_verified_same_as(self, hub_lender)
 
         titles = {HUB["title"]}
         descriptions = {HUB["description"]}
@@ -152,7 +188,7 @@ class BrooklynGeoTests(unittest.TestCase):
                 faq_questions.add(faq["q"])
             for phrase in BANNED:
                 self.assertNotIn(phrase, html.lower())
-            self.assertNotIn("Zalmanchayo", html)
+            self.assertNotIn("Zalmanchayo", _html_without_verified_x_profile(html))
             titles.add(page["title"])
             descriptions.add(page["description"])
             h1s.add(page["h1"])
@@ -185,8 +221,7 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertEqual(lender["telephone"], "+19174999599")
             self.assertEqual(lender["address"]["streetAddress"], "332 New York Ave")
             self.assertEqual(lender["address"]["postalCode"], "11213")
-            self.assertIn(NMLS_SAME_AS, lender["sameAs"])
-            self.assertEqual(lender["sameAs"], SAME_AS)
+            _assert_verified_same_as(self, lender)
             crumbs = next(item for item in schemas if item.get("@type") == "BreadcrumbList")
             names = [entry["name"] for entry in crumbs["itemListElement"]]
             self.assertEqual(names[0], "Home")
@@ -369,7 +404,7 @@ class BrooklynGeoTests(unittest.TestCase):
                 for item in schemas
                 if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
             )
-            self.assertIn(NMLS_SAME_AS, lender["sameAs"])
+            _assert_verified_same_as(self, lender)
             crumbs = next(item for item in schemas if item.get("@type") == "BreadcrumbList")
             names = [entry["name"] for entry in crumbs["itemListElement"]]
             self.assertEqual(names, ["Home", "Brooklyn", hub["nav_label"]])
