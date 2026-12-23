@@ -202,12 +202,33 @@ def _faq_html(faqs: list[dict]) -> str:
     items = []
     for item in faqs:
         items.append(
-            f"""<article class="geo-faq">
-  <h3>{esc(item["q"])}</h3>
+            f"""<details class="geo-faq">
+  <summary>{esc(item["q"])}</summary>
   <p>{esc(item["a"])}</p>
-</article>"""
+</details>"""
         )
     return "\n".join(items)
+
+
+def _glance_html(page: dict) -> str:
+    glance = page["glance"]
+    items = (
+        ("Neighborhood & ZIPs", glance["place"]),
+        ("Primary loan angle", glance["angle"]),
+        ("Property types", glance["property"]),
+    )
+    cells = "".join(
+        f'<div><span class="eyebrow">{esc(label)}</span><b>{esc(value)}</b></div>'
+        for label, value in items
+    )
+    return f'<section class="geo-glance" aria-label="At a glance">{cells}</section>'
+
+
+def _hero_ctas(start_href: str) -> str:
+    return f"""<div class="geo-cta-actions geo-hero-ctas">
+    <a class="btn" href="{esc(start_href)}">Start with your home's value</a>
+    <a class="btn secondary" href="tel:{esc(PHONE_TEL)}">Call {esc(PHONE_DISPLAY)}</a>
+  </div>"""
 
 
 def _related_html(slugs: list[str]) -> str:
@@ -284,20 +305,22 @@ def page_geo_neighborhood(slug: str) -> str | None:
     page = page_by_slug(slug)
     if page is None:
         return None
-    intro = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in page["intro"])
+    lead = esc(page["hero_lead"])
+    more_intro = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in page["intro"])
     scenarios = "".join(
-        f"""<article class="module">
+        f"""<article class="geo-scan-card">
   <h3>{esc(item["title"])}</h3>
   <p>{esc(item["body"])}</p>
 </article>"""
         for item in page["scenarios"]
     )
     steps = "".join(
-        f"""<li>
+        f"""<li class="geo-scan-card">
+  <span class="geo-step-num">{index}</span>
   <b>{esc(item["title"])}</b>
   <p>{esc(item["body"])}</p>
 </li>"""
-        for item in page["how_steps"]
+        for index, item in enumerate(page["how_steps"], start=1)
     )
     start_href = f"/start?source={page['start_source']}"
     crumbs = [
@@ -310,27 +333,32 @@ def page_geo_neighborhood(slug: str) -> str | None:
   <nav class="geo-crumbs" aria-label="Breadcrumb">
     <a href="/">Home</a> <span>/</span> <a href="/brooklyn">Brooklyn</a> <span>/</span> <span>{esc(page["nav_label"])}</span>
   </nav>
-  <p class="eyebrow">{esc(page["eyebrow"])}</p>
-  <h1>{esc(page["h1"])}</h1>
-  <p class="goldchip">{esc(page["kicker"])}</p>
-  <div class="geo-intro">{intro}</div>
-  {_cta_band(start_href=start_href, heading=f"Talk through this {page['nav_label']} scenario", copy=page["cta_copy"])}
-  <section>
-    <h2>{esc(page["scenarios_heading"])}</h2>
-    {scenarios}
+  <section class="geo-hero">
+    <p class="eyebrow">{esc(page["eyebrow"])}</p>
+    <h1>{esc(page["h1"])}</h1>
+    <p class="goldchip">{esc(page["kicker"])}</p>
+    <p class="geo-lead">{lead}</p>
+    {_glance_html(page)}
+    {_hero_ctas(start_href)}
   </section>
-  <section class="module">
+  <div class="geo-intro">{more_intro}</div>
+  {_cta_band(start_href=start_href, heading=f"Talk through this {page['nav_label']} scenario", copy=page["cta_copy"])}
+  <section class="geo-section">
+    <h2>{esc(page["scenarios_heading"])}</h2>
+    <div class="geo-scan-grid">{scenarios}</div>
+  </section>
+  <section class="geo-section">
     <h2>{esc(page["how_heading"])}</h2>
-    <p>{esc(page["how_intro"])}</p>
+    <p class="geo-section-lead">{esc(page["how_intro"])}</p>
     <ol class="geo-steps">{steps}</ol>
   </section>
-  <section class="module">
+  <section class="module geo-compare">
     <h2>{esc(page["compare_heading"])}</h2>
     <p>{esc(page["compare_body"])}</p>
   </section>
-  <section>
+  <section class="geo-section">
     <h2>Questions {esc(page["nav_label"])} owners ask</h2>
-    {_faq_html(page["faqs"])}
+    <div class="geo-faq-list">{_faq_html(page["faqs"])}</div>
   </section>
   <section>
     <h2>Related Brooklyn guides</h2>

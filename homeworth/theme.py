@@ -171,25 +171,72 @@ footer.legal p {{ margin: 0 0 6px; }}
 .geo-footer-link {{ color: var(--muted); font-weight: 600; text-decoration: none; }}
 .geo-footer-link:hover {{ color: var(--navy); }}
 
-.geo-wrap {{ padding-top: 18px; }}
+.geo-wrap {{ padding-top: 14px; }}
 .geo-lede {{ max-width: 62ch; }}
 .geo-wrap .pill, .geo-wrap .goldchip {{ color: var(--navy); }}
 .geo-top nav a, .geo-crumbs a {{
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
 }}
-.geo-crumbs {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; font-weight: 600; margin: 0 0 16px; }}
+.geo-crumbs {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; font-weight: 600; margin: 0 0 10px; }}
 .geo-crumbs a {{ color: var(--accent); text-decoration: none; }}
-.geo-intro p, .geo-wrap > p {{ max-width: 68ch; }}
-.geo-cta-actions {{ display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }}
+.geo-hero h1 {{ font-size: clamp(30px, 4.4vw, 44px); margin: 4px 0 10px; }}
+.geo-lead, .geo-intro p, .geo-section-lead, .geo-compare p {{ max-width: 68ch; }}
+.geo-lead {{ margin: 10px 0 12px; }}
+.geo-intro {{ margin: 8px 0 4px; }}
+.geo-intro p {{ margin: 0 0 10px; }}
+.geo-glance {{
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 12px; margin: 0 0 12px;
+}}
+.geo-glance b {{
+  display: block; margin-top: 4px; color: var(--navy); font-size: 15px; line-height: 1.3; font-weight: 700;
+}}
+.geo-cta-actions {{ display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 8px; }}
+.geo-hero-ctas {{ margin-top: 4px; }}
 .geo-hub-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 0; }}
 .geo-hub-card h2 {{ font-size: 28px; margin: 10px 0 8px; }}
 .geo-hub-card p {{ margin: 0 0 8px; }}
-.geo-steps {{ margin: 14px 0 0; padding: 0 0 0 20px; }}
-.geo-steps li {{ margin: 0 0 14px; }}
-.geo-steps b {{ display: block; color: var(--navy); margin-bottom: 4px; }}
-.geo-steps p {{ margin: 0; }}
-.geo-faq {{ background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px; margin: 10px 0; }}
-.geo-faq p {{ margin: 0; }}
+.geo-section {{ margin: 22px 0 8px; }}
+.geo-section h2, .geo-compare h2 {{ margin-bottom: 10px; }}
+.geo-section-lead {{ margin: 0 0 12px; color: var(--ink-soft); }}
+.geo-scan-grid, .geo-steps {{
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; padding: 0;
+}}
+.geo-steps {{ grid-template-columns: repeat(2, 1fr); list-style: none; }}
+.geo-scan-card {{
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px 14px 12px;
+}}
+.geo-scan-card h3, .geo-scan-card b {{
+  display: block; font-family: var(--display); font-weight: 400; letter-spacing: -.03em;
+  color: var(--navy); font-size: 22px; line-height: 1.15; margin: 0 0 6px;
+}}
+.geo-scan-card p {{ margin: 0; font-size: 15px; }}
+.geo-step-num {{
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 999px; margin-bottom: 8px;
+  background: var(--gold-soft); color: var(--navy); font-weight: 700; font-size: 13px;
+}}
+.geo-compare {{ margin: 16px 0; }}
+.geo-faq-list {{ display: grid; gap: 8px; }}
+.geo-faq {{
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 0; margin: 0;
+}}
+.geo-faq summary {{
+  cursor: pointer; list-style: none; display: flex; justify-content: space-between;
+  gap: 12px; align-items: center; padding: 14px 16px; min-height: 48px;
+  color: var(--navy); font-weight: 700;
+}}
+.geo-faq summary::-webkit-details-marker {{ display: none; }}
+.geo-faq summary::after {{
+  content: "+"; flex: none; width: 28px; height: 28px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--gold-soft); color: var(--navy); font-size: 20px; line-height: 1;
+}}
+.geo-faq[open] summary::after {{ content: "–"; }}
+.geo-faq p {{ margin: 0; padding: 0 16px 16px; }}
 .geo-related {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 8px; }}
 .geo-related-card {{
   display: flex; flex-direction: column; gap: 6px; text-decoration: none;
@@ -202,11 +249,19 @@ footer.legal p {{ margin: 0 0 6px; }}
 .geo-compliance a.nowrap {{ white-space: nowrap; }}
 .geo-cta h2 {{ margin: 6px 0 8px; }}
 @media (max-width: 860px) {{
-  .geo-hub-grid, .geo-related {{ grid-template-columns: 1fr; }}
+  .geo-hub-grid, .geo-related, .geo-glance, .geo-scan-grid, .geo-steps {{ grid-template-columns: 1fr; }}
   .top {{ flex-wrap: wrap; }}
   .top nav {{ flex-wrap: wrap; justify-content: flex-end; }}
   .geo-top .pill {{ display: none; }}
   .geo-top nav {{ width: 100%; justify-content: flex-start; }}
+  .geo-hero h1 {{ font-size: clamp(28px, 8vw, 34px); margin-bottom: 8px; }}
+  .geo-hero .goldchip {{ display: none; }}
+  .geo-section {{ margin: 16px 0 6px; }}
+  .geo-crumbs a {{ min-height: 32px; }}
+  .geo-top {{ padding-top: 12px; padding-bottom: 10px; }}
+  .geo-glance {{ padding: 10px; gap: 8px; }}
+  .geo-lead {{ margin: 8px 0 10px; }}
+  .geo-hero-ctas .btn {{ width: 100%; }}
 }}
 
 .panel {{ padding: 16px 18px 8px; margin: 18px 0; }}

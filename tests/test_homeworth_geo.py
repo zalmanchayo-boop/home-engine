@@ -63,7 +63,7 @@ def _json_ld(html: str) -> list[dict]:
 def _visible_faq_pairs(html: str) -> list[tuple[str, str]]:
     pairs = []
     for match in re.finditer(
-        r'<article class="geo-faq">\s*<h3>(.*?)</h3>\s*<p>(.*?)</p>\s*</article>',
+        r'<details class="geo-faq">\s*<summary>(.*?)</summary>\s*<p>(.*?)</p>\s*</details>',
         html,
         flags=re.S,
     ):
@@ -108,6 +108,14 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertIn('property="og:url"', html)
             self.assertIn(html_lib.escape(page["h1"]), html)
             self.assertIn(html_lib.escape(page["how_heading"]), html)
+            self.assertIn('class="geo-glance"', html)
+            self.assertIn("Neighborhood &amp; ZIPs", html)
+            self.assertIn(html_lib.escape(page["glance"]["place"]), html)
+            self.assertIn(html_lib.escape(page["glance"]["angle"]), html)
+            self.assertIn(html_lib.escape(page["glance"]["property"]), html)
+            self.assertIn("Start with your home's value", html)
+            self.assertEqual(html.count('<details class="geo-faq">'), len(page["faqs"]))
+            self.assertNotIn('<details class="geo-faq" open', html)
             self.assertIn("Zalman Chayo | Mortgage Loan Originator | NMLS #1775411", html)
             self.assertIn("Meadowbrook Financial Mortgage Bankers Corp. | NMLS #177308", html)
             self.assertIn("Equal Housing Lender", html)

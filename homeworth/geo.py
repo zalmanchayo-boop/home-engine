@@ -54,6 +54,14 @@ PAGES: dict[str, dict] = {
         "h1": "Crown Heights and Prospect Lefferts Gardens HELOCs that leave the first mortgage alone",
         "eyebrow": "Crown Heights 11213 · Prospect Lefferts Gardens 11225",
         "kicker": "Primary angle: revolving home equity, not a refinance",
+        "hero_lead": (
+            "HELOC options for Crown Heights and PLG owners who want to keep the first mortgage in place."
+        ),
+        "glance": {
+            "place": "Crown Heights 11213 · Prospect Lefferts Gardens 11225",
+            "angle": "HELOC that can leave the first mortgage in place",
+            "property": "1–4 family limestones, brownstones, and townhouses",
+        },
         "intro": [
             (
                 "Crown Heights and Prospect Lefferts Gardens still hold a large share of 1–4 family "
@@ -228,6 +236,14 @@ PAGES: dict[str, dict] = {
         "h1": "Borough Park and Midwood mortgages and HELOCs for self-employed owners",
         "eyebrow": "Borough Park 11219 · 11204 · Midwood 11230",
         "kicker": "Primary angle: document cash flow when tax returns understate it",
+        "hero_lead": (
+            "Self-employed HELOC and bank-statement mortgage options for Borough Park and Midwood owners whose tax returns understate cash flow."
+        ),
+        "glance": {
+            "place": "Borough Park 11219 · 11204 · Midwood 11230",
+            "angle": "Self-employed HELOC and bank-statement / Non-QM mortgage",
+            "property": "1–4 family and owner-occupied multi-family homes",
+        },
         "intro": [
             (
                 "Borough Park and Midwood have a high concentration of owner-operators: retail on "
@@ -402,6 +418,14 @@ PAGES: dict[str, dict] = {
         "h1": "Park Slope DSCR loans for brownstone and townhouse rentals",
         "eyebrow": "Park Slope · 11215 and 11217",
         "kicker": "Primary angle: qualify the rental on its own cash flow",
+        "hero_lead": (
+            "DSCR loans for Park Slope brownstone and townhouse rentals, qualified mainly on the property's own cash flow."
+        ),
+        "glance": {
+            "place": "Park Slope · 11215 and 11217",
+            "angle": "DSCR rental loan qualified mainly on property cash flow",
+            "property": "1–4 unit brownstones, townhouses, and small multifamily",
+        },
         "intro": [
             (
                 "Park Slope's housing stock is heavy with brownstones, townhouses, and small "
@@ -577,6 +601,14 @@ PAGES: dict[str, dict] = {
         "h1": "Williamsburg and Greenpoint investment-property HELOCs and DSCR loans",
         "eyebrow": "Williamsburg 11211 · 11249 · Greenpoint 11222",
         "kicker": "Primary angle: tap rental equity without rewriting the investor first mortgage",
+        "hero_lead": (
+            "Investment-property HELOC and DSCR options for Williamsburg and Greenpoint rental owners who want to keep an existing investor mortgage."
+        ),
+        "glance": {
+            "place": "Williamsburg 11211 · 11249 · Greenpoint 11222",
+            "angle": "Investment-property HELOC, including vacant rentals where eligible",
+            "property": "Condo, townhouse, and 1–4 family rentals",
+        },
         "intro": [
             (
                 "Williamsburg and Greenpoint mix condo buildings, townhouses, and 1–4 family "
@@ -754,6 +786,14 @@ PAGES: dict[str, dict] = {
         "h1": "Bed-Stuy brownstone equity: keep the first mortgage, or replace it",
         "eyebrow": "Bedford-Stuyvesant · 11216, 11221, 11233",
         "kicker": "Primary angle: HELOC versus cash-out refinance, side by side",
+        "hero_lead": (
+            "Compare a HELOC, fixed home equity, and cash-out refinance for Bed-Stuy brownstone and 2–4 family owners."
+        ),
+        "glance": {
+            "place": "Bedford-Stuyvesant · 11216, 11221, 11233",
+            "angle": "Compare HELOC, fixed home equity, and cash-out refinance",
+            "property": "Brownstones and 2–4 family houses",
+        },
         "intro": [
             (
                 "Bedford-Stuyvesant is still defined by brownstone rows and 2–4 family houses "
@@ -932,6 +972,14 @@ PAGES: dict[str, dict] = {
         "h1": "East Flatbush and Flatbush home equity, second mortgages, and flexible purchase paths",
         "eyebrow": "East Flatbush 11203 · Flatbush 11226 and 11210",
         "kicker": "Primary angle: second liens and purchase files that miss the automated box",
+        "hero_lead": (
+            "Second mortgages, HELOCs, and flexible purchase paths for East Flatbush and Flatbush owners and buyers."
+        ),
+        "glance": {
+            "place": "East Flatbush 11203 · Flatbush 11226 and 11210",
+            "angle": "Second mortgage, HELOC, and flexible purchase or refinance",
+            "property": "1–4 family homes, including first-time buyer files",
+        },
         "intro": [
             (
                 "East Flatbush and Flatbush are full of 1–4 family houses: detached and "
