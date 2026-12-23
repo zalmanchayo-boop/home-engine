@@ -5,6 +5,8 @@ services:
     plan: starter
     region: virginia
     healthCheckPath: /api/health
+    domains:
+      - myhomeequitynow.com
     envVars:
       - key: DATA_DIR
         value: /var/data
