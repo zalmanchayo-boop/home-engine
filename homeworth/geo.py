@@ -13,10 +13,14 @@ OFFICE_POSTAL = "11213"
 PHONE_DISPLAY = "917-499-9599"
 PHONE_TEL = "+19174999599"
 
-# Verified profile URLs for JSON-LD sameAs. NMLS Consumer Access is populated.
-# Append LinkedIn, X, or Google Business Profile URLs here only after they are confirmed.
+# Verified profile URLs for JSON-LD sameAs.
 SAME_AS: list[str] = [
     "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411",
+    "https://www.linkedin.com/in/zalman-chayo-a85519167",
+    "https://x.com/Zalmanchayo",
+    "https://mfmbankers.com/loanofficers/zalman-chayo/",
+    "https://www.google.com/maps?cid=17329620819162843282",
+    "https://maps.apple.com/place?place-id=IAAC020BDEC05C0EE",
 ]
 
 HUB = {
