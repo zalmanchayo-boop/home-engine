@@ -33,7 +33,7 @@ services:
       - key: HOMEWORTH_REPLY_TO
         value: zchayo@mfmbankers.com
       - key: HOMEWORTH_BASE_URL
-        value: https://home-engine.onrender.com
+        value: https://myhomeequitynow.com
       - key: HOMEWORTH_ADMIN_TOKEN
         generateValue: true
       - key: HOMEWORTH_RENTCAST_MONTHLY_BUDGET
