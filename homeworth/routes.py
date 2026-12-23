@@ -12,6 +12,7 @@ import v1
 from .brand import BRAND, cta_message
 from .config import base_url
 from .fmt import money, rate
+from .geo_pages import page_brooklyn_hub, page_geo_neighborhood, robots_txt, sitemap_xml
 from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start, page_unsubscribe
 from .services.suppression import resubscribe, suppress_by_token
 from .report import assumptions_from_body, build_report
@@ -291,6 +292,29 @@ def start_public(request: Request):
     if ref and _known(ref) is None:
         ref = ""
     return HTMLResponse(page_start(ref=ref))
+
+
+@router.get("/brooklyn", response_class=HTMLResponse)
+def brooklyn_hub():
+    return HTMLResponse(page_brooklyn_hub())
+
+
+@router.get("/brooklyn/{slug}", response_class=HTMLResponse)
+def brooklyn_neighborhood(slug: str):
+    html = page_geo_neighborhood(slug)
+    if html is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    return HTMLResponse(html)
+
+
+@router.get("/sitemap.xml")
+def sitemap():
+    return Response(sitemap_xml(), media_type="application/xml")
+
+
+@router.get("/robots.txt")
+def robots():
+    return Response(robots_txt(), media_type="text/plain")
 
 
 @router.get("/claim/{token}", response_class=HTMLResponse)

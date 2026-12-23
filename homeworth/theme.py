@@ -40,6 +40,7 @@ h1, h2, .brand b, .yours, .num, .reward, .verdict, .flow b, .card .who,
 }}
 h1 {{ font-size: clamp(34px, 5vw, 52px); line-height: 1.02; margin: 6px 0 14px; }}
 h2 {{ font-size: 30px; line-height: 1.05; margin: 0; }}
+h3 {{ font-family: var(--display); font-weight: 400; letter-spacing: -0.03em; color: var(--navy); font-size: 26px; line-height: 1.1; margin: 0 0 8px; }}
 
 .top {{
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -167,6 +168,46 @@ input[type=range] {{ width: 100%; accent-color: var(--accent); }}
 footer.legal {{ margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.5; }}
 footer.legal p {{ margin: 0 0 6px; }}
 .wrap footer.legal {{ margin-top: 28px; }}
+.geo-footer-link {{ color: var(--muted); font-weight: 600; text-decoration: none; }}
+.geo-footer-link:hover {{ color: var(--navy); }}
+
+.geo-wrap {{ padding-top: 18px; }}
+.geo-lede {{ max-width: 62ch; }}
+.geo-wrap .pill, .geo-wrap .goldchip {{ color: var(--navy); }}
+.geo-top nav a, .geo-crumbs a {{
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
+}}
+.geo-crumbs {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; font-weight: 600; margin: 0 0 16px; }}
+.geo-crumbs a {{ color: var(--accent); text-decoration: none; }}
+.geo-intro p, .geo-wrap > p {{ max-width: 68ch; }}
+.geo-cta-actions {{ display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; }}
+.geo-hub-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 0; }}
+.geo-hub-card h2 {{ font-size: 28px; margin: 10px 0 8px; }}
+.geo-hub-card p {{ margin: 0 0 8px; }}
+.geo-steps {{ margin: 14px 0 0; padding: 0 0 0 20px; }}
+.geo-steps li {{ margin: 0 0 14px; }}
+.geo-steps b {{ display: block; color: var(--navy); margin-bottom: 4px; }}
+.geo-steps p {{ margin: 0; }}
+.geo-faq {{ background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 16px 14px; margin: 10px 0; }}
+.geo-faq p {{ margin: 0; }}
+.geo-related {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 8px; }}
+.geo-related-card {{
+  display: flex; flex-direction: column; gap: 6px; text-decoration: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px;
+}}
+.geo-related-card b {{ font-family: var(--display); font-weight: 400; font-size: 24px; color: var(--navy); letter-spacing: -.03em; }}
+.geo-related-card span {{ color: var(--muted); font-size: 14px; }}
+.geo-compliance {{ margin-top: 22px; }}
+.geo-compliance p {{ margin: 0 0 6px; }}
+.geo-compliance a.nowrap {{ white-space: nowrap; }}
+.geo-cta h2 {{ margin: 6px 0 8px; }}
+@media (max-width: 860px) {{
+  .geo-hub-grid, .geo-related {{ grid-template-columns: 1fr; }}
+  .top {{ flex-wrap: wrap; }}
+  .top nav {{ flex-wrap: wrap; justify-content: flex-end; }}
+  .geo-top .pill {{ display: none; }}
+  .geo-top nav {{ width: 100%; justify-content: flex-start; }}
+}}
 
 .panel {{ padding: 16px 18px 8px; margin: 18px 0; }}
 .panel h2 {{ margin-bottom: 4px; }}
