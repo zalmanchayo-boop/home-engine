@@ -213,6 +213,11 @@ footer.legal p {{ margin: 0 0 6px; }}
   color: var(--navy); font-size: 22px; line-height: 1.15; margin: 0 0 6px;
 }}
 .geo-scan-card p {{ margin: 0; font-size: 15px; }}
+.geo-example-label {{
+  margin: 0 0 6px; color: var(--gold-ink); font-size: 12px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}}
+.geo-example-card {{ border-color: var(--gold-soft); }}
 .geo-step-num {{
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; border-radius: 999px; margin-bottom: 8px;

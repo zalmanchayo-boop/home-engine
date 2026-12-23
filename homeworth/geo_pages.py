@@ -13,8 +13,11 @@ from .geo import (
     PAGES,
     PHONE_DISPLAY,
     PHONE_TEL,
+    SERVICE_HUBS,
     SITE,
     page_by_slug,
+    same_as_urls,
+    service_by_slug,
     sitemap_paths,
 )
 from .pages import _equal_housing, _mark, esc
@@ -87,6 +90,7 @@ def _lender_schema(*, url: str, area_served: list, service_type: str) -> dict:
         },
         "knowsAbout": service_type,
         "slogan": "Financing options and terms depend on borrower and property eligibility.",
+        "sameAs": same_as_urls(),
     }
 
 
@@ -210,10 +214,10 @@ def _faq_html(faqs: list[dict]) -> str:
     return "\n".join(items)
 
 
-def _glance_html(page: dict) -> str:
+def _glance_html(page: dict, *, place_label: str = "Neighborhood & ZIPs") -> str:
     glance = page["glance"]
     items = (
-        ("Neighborhood & ZIPs", glance["place"]),
+        (place_label, glance["place"]),
         ("Primary loan angle", glance["angle"]),
         ("Property types", glance["property"]),
     )
@@ -231,22 +235,27 @@ def _hero_ctas(start_href: str) -> str:
   </div>"""
 
 
-def _related_html(slugs: list[str]) -> str:
+def _related_html(slugs: list[str], *, service_slugs: list[str] | None = None) -> str:
     links = []
+    for slug in service_slugs or []:
+        hub = SERVICE_HUBS[slug]
+        links.append(
+            f'<a class="geo-related-card" href="{esc(hub["path"])}"><b>{esc(hub["nav_label"])}</b><span>{esc(hub["hub_blurb"])}</span></a>'
+        )
     for slug in slugs:
         page = PAGES[slug]
         links.append(
             f'<a class="geo-related-card" href="{esc(page["path"])}"><b>{esc(page["nav_label"])}</b><span>{esc(page["hub_blurb"])}</span></a>'
         )
     links.append(
-        '<a class="geo-related-card" href="/brooklyn"><b>All Brooklyn neighborhoods</b><span>Return to the Brooklyn hub for every local guide.</span></a>'
+        '<a class="geo-related-card" href="/brooklyn"><b>Brooklyn loan hubs and neighborhoods</b><span>Return to the Brooklyn hub for every loan-type and neighborhood guide.</span></a>'
     )
     return '<div class="geo-related">' + "".join(links) + "</div>"
 
 
-def page_brooklyn_hub() -> str:
+def _hub_cards(pages: list[dict], *, button_label) -> str:
     cards = []
-    for page in PAGES.values():
+    for page in pages:
         cards.append(
             f"""<article class="card geo-hub-card">
   <span class="pill">{esc(page["eyebrow"])}</span>
@@ -254,10 +263,33 @@ def page_brooklyn_hub() -> str:
   <p>{esc(page["hub_blurb"])}</p>
   <p class="fine">{esc(page["kicker"])}</p>
   <div class="actions">
-    <a class="btn" href="{esc(page["path"])}">Read the {esc(page["nav_label"])} guide</a>
+    <a class="btn" href="{esc(page["path"])}">{esc(button_label(page))}</a>
   </div>
 </article>"""
         )
+    return "".join(cards)
+
+
+def _illustrative_html(page: dict) -> str:
+    items = page.get("illustrative_scenarios") or []
+    if not items:
+        return ""
+    cards = "".join(
+        f"""<article class="geo-scan-card geo-example-card">
+  <p class="geo-example-label">Illustrative example</p>
+  <h3>{esc(item["title"])}</h3>
+  <p>{esc(item["body"])}</p>
+</article>"""
+        for item in items
+    )
+    return f"""<section class="geo-section" id="illustrative-local-scenarios">
+    <h2>Illustrative Local Scenarios</h2>
+    <p class="geo-section-lead">These anonymized examples describe typical property types and financing structures in this area. They are illustrative examples, not quotes, approvals, or promised terms.</p>
+    <div class="geo-scan-grid">{cards}</div>
+  </section>"""
+
+
+def page_brooklyn_hub() -> str:
     crumbs = [("Home", f"{SITE}/"), ("Brooklyn", f"{SITE}/brooklyn")]
     body = f"""{_geo_header(eyebrow="Brooklyn", start_href="/start?source=geo-brooklyn")}
 <main class="wrap geo-wrap">
@@ -272,10 +304,21 @@ def page_brooklyn_hub() -> str:
     <a class="btn" href="/start?source=geo-brooklyn">Start with your home's value</a>
     <a class="btn secondary" href="tel:{esc(PHONE_TEL)}">Call {esc(PHONE_DISPLAY)}</a>
   </div>
-  <section class="geo-hub-grid">
-    {''.join(cards)}
+  <section class="geo-section">
+    <h2>Brooklyn loan-type hubs</h2>
+    <p class="geo-section-lead">Start with the product question: a HELOC, a DSCR rental loan, a self-employed or bank-statement mortgage, or an investment-property HELOC.</p>
+    <div class="geo-hub-grid">
+      {_hub_cards(list(SERVICE_HUBS.values()), button_label=lambda page: f"Read the {page['nav_label']} hub")}
+    </div>
   </section>
-  {_cta_band(start_href="/start?source=geo-brooklyn", heading="See an estimate for your Brooklyn home", copy="HomeWorth starts with the address and the current loan. Neighborhood guides stay here when you want the local product angle first.")}
+  <section class="geo-section">
+    <h2>Brooklyn neighborhood guides</h2>
+    <p class="geo-section-lead">Then open the neighborhood cluster that matches the house, ZIP codes, and local housing stock.</p>
+    <div class="geo-hub-grid">
+      {_hub_cards(list(PAGES.values()), button_label=lambda page: f"Read the {page['nav_label']} guide")}
+    </div>
+  </section>
+  {_cta_band(start_href="/start?source=geo-brooklyn", heading="See an estimate for your Brooklyn home", copy="HomeWorth starts with the address and the current loan. Loan-type hubs and neighborhood guides stay here when you want the local product angle first.")}
   {_compliance_block()}
 </main>"""
     json_ld = [
@@ -347,6 +390,7 @@ def page_geo_neighborhood(slug: str) -> str | None:
     <h2>{esc(page["scenarios_heading"])}</h2>
     <div class="geo-scan-grid">{scenarios}</div>
   </section>
+  {_illustrative_html(page)}
   <section class="geo-section">
     <h2>{esc(page["how_heading"])}</h2>
     <p class="geo-section-lead">{esc(page["how_intro"])}</p>
@@ -362,7 +406,7 @@ def page_geo_neighborhood(slug: str) -> str | None:
   </section>
   <section>
     <h2>Related Brooklyn guides</h2>
-    {_related_html(page["related"])}
+    {_related_html(page["related"], service_slugs=page.get("service_hubs"))}
   </section>
   {_cta_band(start_href=start_href, heading=f"Continue from the {page['nav_label']} guide", copy=page["cta_copy"])}
   {_compliance_block()}
@@ -384,6 +428,152 @@ def page_geo_neighborhood(slug: str) -> str | None:
         body=body,
         json_ld=json_ld,
     )
+
+
+def page_service_hub(slug: str) -> str | None:
+    page = service_by_slug(slug)
+    if page is None:
+        return None
+    lead = esc(page["hero_lead"])
+    more_intro = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in page["intro"])
+    scenarios = "".join(
+        f"""<article class="geo-scan-card">
+  <h3>{esc(item["title"])}</h3>
+  <p>{esc(item["body"])}</p>
+</article>"""
+        for item in page["scenarios"]
+    )
+    steps = "".join(
+        f"""<li class="geo-scan-card">
+  <span class="geo-step-num">{index}</span>
+  <b>{esc(item["title"])}</b>
+  <p>{esc(item["body"])}</p>
+</li>"""
+        for index, item in enumerate(page["how_steps"], start=1)
+    )
+    start_href = f"/start?source={page['start_source']}"
+    crumbs = [
+        ("Home", f"{SITE}/"),
+        ("Brooklyn", f"{SITE}/brooklyn"),
+        (page["nav_label"], f"{SITE}{page['path']}"),
+    ]
+    body = f"""{_geo_header(eyebrow=page["nav_label"], start_href=start_href)}
+<main class="wrap geo-wrap">
+  <nav class="geo-crumbs" aria-label="Breadcrumb">
+    <a href="/">Home</a> <span>/</span> <a href="/brooklyn">Brooklyn</a> <span>/</span> <span>{esc(page["nav_label"])}</span>
+  </nav>
+  <section class="geo-hero">
+    <p class="eyebrow">{esc(page["eyebrow"])}</p>
+    <h1>{esc(page["h1"])}</h1>
+    <p class="goldchip">{esc(page["kicker"])}</p>
+    <p class="geo-lead">{lead}</p>
+    {_glance_html(page, place_label="Service area")}
+    {_hero_ctas(start_href)}
+  </section>
+  <div class="geo-intro">{more_intro}</div>
+  {_cta_band(start_href=start_href, heading=f"Talk through this {page['nav_label']} question", copy=page["cta_copy"])}
+  <section class="geo-section">
+    <h2>{esc(page["scenarios_heading"])}</h2>
+    <div class="geo-scan-grid">{scenarios}</div>
+  </section>
+  <section class="geo-section">
+    <h2>{esc(page["how_heading"])}</h2>
+    <p class="geo-section-lead">{esc(page["how_intro"])}</p>
+    <ol class="geo-steps">{steps}</ol>
+  </section>
+  <section class="module geo-compare">
+    <h2>{esc(page["compare_heading"])}</h2>
+    <p>{esc(page["compare_body"])}</p>
+  </section>
+  <section class="geo-section">
+    <h2>Questions about {esc(page["nav_label"])}</h2>
+    <div class="geo-faq-list">{_faq_html(page["faqs"])}</div>
+  </section>
+  <section>
+    <h2>Related Brooklyn neighborhood guides</h2>
+    {_related_html(page["related_neighborhoods"], service_slugs=page["related_hubs"])}
+  </section>
+  {_cta_band(start_href=start_href, heading=f"Continue from the {page['nav_label']} hub", copy=page["cta_copy"])}
+  {_compliance_block()}
+</main>"""
+    canonical = f"{SITE}{page['path']}"
+    json_ld = [
+        _lender_schema(
+            url=canonical,
+            area_served=_area_served(page["area_served"]),
+            service_type=page["service_type"],
+        ),
+        _faq_schema(page["faqs"]),
+        _breadcrumb_schema(crumbs),
+    ]
+    return _seo_document(
+        title=page["title"],
+        description=page["description"],
+        canonical=canonical,
+        body=body,
+        json_ld=json_ld,
+    )
+
+
+def page_brooklyn_child(slug: str) -> str | None:
+    return page_service_hub(slug) or page_geo_neighborhood(slug)
+
+
+def llms_txt() -> str:
+    advisor = BRAND["advisor"]
+    lender = BRAND["lender"]
+    neighborhood_lines = []
+    for page in PAGES.values():
+        zips = ", ".join(z for area in page["area_served"] for z in area["zips"])
+        neighborhood_lines.append(
+            f"- [{page['nav_label']}]({SITE}{page['path']}): {page['hub_blurb']} ZIPs {zips}."
+        )
+    service_lines = []
+    for hub in SERVICE_HUBS.values():
+        service_lines.append(f"- [{hub['nav_label']}]({SITE}{hub['path']}): {hub['hub_blurb']}")
+    neighborhoods = "\n".join(neighborhood_lines)
+    services = "\n".join(service_lines)
+    return f"""# HomeWorth ({SITE.replace("https://", "")})
+
+> HomeWorth is a homeowner equity dashboard and a local Brooklyn/NYC mortgage and home equity advisor resource by {advisor["name"]} (NMLS #{advisor["nmls"]}), {lender["legal_name"]} (NMLS #{lender["nmls"]}), {lender["equal_housing"]}.
+
+HomeWorth helps homeowners review estimated home value, loan balance, and equity. {advisor["name"]} is a {advisor["role"]} who works with Brooklyn and NYC owners and investors on home equity and mortgage options. Financing options and terms depend on borrower and property eligibility. Estimates are not an appraisal or a commitment to lend.
+
+## Core loan programs
+
+- HELOCs, including virtual or automated appraisal options where eligible, interest-only draw periods, revolving lines up to $750,000, self-employed options, and investment-property HELOCs.
+- DSCR rental property loans qualified mainly on the property's cash flow.
+- Bank-statement, self-employed, and Non-QM mortgages for borrowers whose tax returns do not show full cash flow.
+- Cash-out refinancing when replacing the first mortgage is the structure under review.
+
+## Primary service areas
+
+- Brooklyn neighborhoods, including Crown Heights (11213), Prospect Lefferts Gardens (11225), Borough Park (11219, 11204), Midwood (11230), Park Slope (11215, 11217), Williamsburg (11211, 11249), Greenpoint (11222), Bedford-Stuyvesant (11216, 11221, 11233), East Flatbush (11203), and Flatbush (11226, 11210).
+- New York City five boroughs: Brooklyn, Manhattan, Queens, the Bronx, and Staten Island.
+- New York, New Jersey, Connecticut, and Florida, subject to licensing and eligibility.
+
+## Key pages
+
+- [Start with your home's value]({SITE}/start): Open the HomeWorth homeowner equity dashboard with an address.
+- [Brooklyn hub]({SITE}/brooklyn): Loan-type hubs and neighborhood guides for Brooklyn home equity and mortgages.
+
+## Loan-type service hubs
+
+{services}
+
+## Neighborhood geo pages
+
+{neighborhoods}
+
+## Advisor
+
+- {advisor["name"]}, {advisor["role"]}, NMLS #{advisor["nmls"]}
+- {lender["legal_name"]}, NMLS #{lender["nmls"]}
+- {lender["equal_housing"]}
+- Office: {OFFICE_STREET}, {OFFICE_CITY}, {OFFICE_REGION} {OFFICE_POSTAL}
+- Phone: {PHONE_DISPLAY}
+- NMLS Consumer Access: https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411
+"""
 
 
 def sitemap_xml() -> str:
