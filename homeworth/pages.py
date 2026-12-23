@@ -115,6 +115,7 @@ def _footer(homeowner: dict | None = None) -> str:
   <p>{esc(BRAND["compliance"]["body"])}</p>
   {lines}
   <p class="ehl">{_equal_housing()} {esc(officer["equal_housing"])}</p>
+  <p><a class="geo-footer-link" href="/brooklyn">Brooklyn neighborhoods</a></p>
   <span data-region-end="compliance"></span>
 </footer>"""
 
@@ -219,6 +220,7 @@ def page_hub(homeowners: list[dict], snapshot: dict, events: list[dict], month_l
       <tbody id="event-body">{event_rows}</tbody>
     </table>
   </section>
+  {_footer()}
 </main>"""
     return document(f"{BRAND['product_name']} demo hub", body, scripts=("hub.js",))
 
@@ -699,6 +701,7 @@ def page_dashboard(report: dict) -> str:
     <p>{esc(advisor["company"])} · NMLS #{esc(advisor["company_nmls"])}</p>
     <p class="ehl">{_equal_housing()} {esc(advisor["equal_housing"])}</p>
     <p>Estimates &amp; illustrations only. {esc(BRAND["compliance"]["body"])}</p>
+    <p><a class="geo-footer-link" href="/brooklyn">Brooklyn neighborhoods</a></p>
     <span data-region-end="compliance"></span>
   </footer>
   <p id="scenario-status" class="fine" role="status"></p>
@@ -997,6 +1000,7 @@ def page_start(homeowner: dict | None = None, ref: str = "") -> str:
     <p>{esc(advisor["company"])} · NMLS #{esc(advisor["company_nmls"])}</p>
     <p class="ehl">{_equal_housing()} {esc(advisor["equal_housing"])}</p>
     <p>{esc(BRAND["compliance"]["body"])}</p>
+    <p><a class="geo-footer-link" href="/brooklyn">Brooklyn neighborhoods</a></p>
     <span data-region-end="compliance"></span>
   </footer>
   <script type="application/json" id="hw-start-boot">{boot}</script>
