@@ -73,6 +73,7 @@ INTENTS.update(
         "ask_sell": "Ask about selling",
         "ask_refi": "Ask about this refinance",
         "ask_cashout": "Ask about cash out",
+        "ask_market": "Ask about the local market",
     }
 )
 INTENT_DETAIL = {
@@ -89,6 +90,7 @@ INTENT_DETAIL = {
     "ask_sell": "Sell and pocket cash",
     "ask_refi": "Refinance card",
     "ask_cashout": "Cash out",
+    "ask_market": "ZIP market",
 }
 VALUE_VOTES = {"too_low", "spot_on", "too_high", "custom"}
 UI_EVENTS = {
@@ -216,6 +218,16 @@ def homeworth_cached_comp_photo(name: str):
     from .services.photos import cache_dir
 
     path = cache_dir() / name
+    if not path.is_file():
+        return JSONResponse({"error": "not_found"}, status_code=404)
+    return Response(path.read_bytes(), media_type="image/jpeg")
+
+
+@router.get("/hw-static/zalman-headshot.jpg")
+def homeworth_headshot():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "static" / "zalman-headshot.jpg"
     if not path.is_file():
         return JSONResponse({"error": "not_found"}, status_code=404)
     return Response(path.read_bytes(), media_type="image/jpeg")
@@ -417,18 +429,26 @@ def dashboard(token: str, src: str | None = None):
         return HTMLResponse(page_not_found(), status_code=404)
     if report is None:
         return HTMLResponse(page_not_found(), status_code=404)
-    if src == "email":
+    if src in {"email", "market_email"}:
         log_engagement(
             token=token,
             property_key=homeowner["property_key"],
             event_type="email_preview_click",
-            payload={"detail": "Monthly email button"},
+            payload={
+                "detail": "Market email button" if src == "market_email" else "Monthly email button",
+                "src": src,
+            },
         )
+    open_detail = "Direct open"
+    if src == "email":
+        open_detail = "Opened from the monthly email"
+    elif src == "market_email":
+        open_detail = "Opened from the ZIP market email"
     log_engagement(
         token=token,
         property_key=homeowner["property_key"],
         event_type="dashboard_open",
-        payload={"detail": "Opened from the monthly email" if src == "email" else "Direct open"},
+        payload={"detail": open_detail, "src": src or ""},
     )
     schedule_instant_alert(homeowner, "dashboard_open")
     return HTMLResponse(page_dashboard(report))
@@ -752,6 +772,7 @@ def _public_report(report: dict) -> dict:
         "figures": report["figures"],
         "assumptions": report["assumptions"],
         "history": report["history"],
+        "historyKind": report.get("history_kind") or "illustrative",
         "cashout": report["cashout"],
         "purchasing": report["purchasing"],
         "refiCards": report["refi_cards"],

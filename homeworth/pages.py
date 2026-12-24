@@ -270,26 +270,63 @@ def _comp_photo_html(sale: dict, *, asset_base: str, width: int, height: int) ->
     )
 
 
-def _email_teaser_block(teaser: dict | None, colors: dict, serif: str, sans: str) -> str:
-    if teaser and teaser.get("headline"):
-        return f"""<tr><td style="padding:22px 20px 8px;background:{colors["navy_deep"]};">
-    <table role="presentation" width="100%" style="width:100%;background:{colors["navy"]};border:1px solid #3d4d66;border-radius:18px;">
-      <tr><td style="padding:20px 18px;text-align:center;">
-        <div style="font-family:{sans};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold"]};font-weight:700;">{esc(teaser.get("kicker") or "HomeWorth estimate")}</div>
-        <div style="margin-top:8px;font-family:{serif};font-size:32px;line-height:1.1;color:{colors["paper"]};">{esc(teaser["headline"])}</div>
-        <div style="margin-top:8px;font-family:{sans};font-size:13px;color:{colors["gold_soft"]};">{esc(teaser.get("detail") or "Estimates only. Not an appraisal.")}</div>
-      </td></tr>
-    </table>
-  </td></tr>"""
-    return f"""<tr><td style="padding:22px 20px 8px;background:{colors["navy_deep"]};">
-    <table role="presentation" width="100%" style="width:100%;background:{colors["navy"]};border:1px solid #3d4d66;border-radius:18px;">
-      <tr><td style="padding:20px 18px;text-align:center;">
-        <div style="font-family:{sans};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold"]};font-weight:700;">Monthly HomeWorth estimate</div>
-        <div style="margin-top:8px;font-family:{serif};font-size:28px;line-height:1.15;color:{colors["paper"]};">A private update is ready</div>
-        <div style="margin-top:8px;font-family:{sans};font-size:13px;color:{colors["gold_soft"]};">Open the report to see this month's figures.</div>
-      </td></tr>
-    </table>
-  </td></tr>"""
+def advisor_headshot_url(asset_base: str = "") -> str:
+    path = BRAND["advisor"].get("headshot_path") or "/hw-static/zalman-headshot.jpg"
+    base = (asset_base or base_url()).rstrip("/")
+    return f"{base}{path}"
+
+
+def _email_preheader(text: str) -> str:
+    return (
+        '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">'
+        f"{esc(text)}</div>"
+    )
+
+
+def _email_advisor_card(advisor: dict, colors: dict, serif: str, sans: str, *, asset_base: str = "") -> str:
+    photo = advisor_headshot_url(asset_base)
+    return f"""<table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border:1px solid {colors["line"]};border-radius:18px;">
+      <tr>
+        <td style="width:84px;padding:16px 0 16px 16px;vertical-align:top;">
+          <img src="{esc(photo)}" alt="{esc(advisor["name"])}" width="68" height="68" style="display:block;width:68px;height:68px;border-radius:999px;object-fit:cover;border:0;">
+        </td>
+        <td style="padding:16px 18px;font-family:{sans};vertical-align:middle;">
+          <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
+          <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
+          <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
+          <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};"><a href="tel:{esc(advisor["phone_tel"])}" style="color:{colors["ink_soft"]};text-decoration:none;">{esc(advisor["phone_display"])}</a></div>
+        </td>
+      </tr>
+    </table>"""
+
+
+def _email_compliance_footer(
+    advisor: dict,
+    colors: dict,
+    sans: str,
+    unsubscribe_href: str,
+    *,
+    asset_base: str = "",
+) -> str:
+    photo = advisor_headshot_url(asset_base)
+    lender_name = advisor["company"]
+    lender_nmls = advisor["company_nmls"]
+    return f"""<table role="presentation" width="100%" style="width:100%;border-collapse:collapse;">
+      <tr>
+        <td style="width:56px;vertical-align:top;padding:10px 12px 0 0;">
+          <img src="{esc(photo)}" alt="{esc(advisor["name"])}" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:999px;object-fit:cover;border:0;">
+        </td>
+        <td style="vertical-align:top;">
+          <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">{esc(BRAND["compliance"]["body"])}</p>
+          <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
+            {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
+            {esc(lender_name)} NMLS #{esc(lender_nmls)}<br>
+            {esc(advisor["equal_housing"])}
+          </p>
+          {_unsubscribe_footer(unsubscribe_href, colors, sans)}
+        </td>
+      </tr>
+    </table>"""
 
 
 def _unsubscribe_footer(unsubscribe_href: str, colors: dict, sans: str) -> str:
@@ -311,13 +348,14 @@ def email_inner(
     teaser: dict | None = None,
     unsubscribe_href: str = "",
 ) -> str:
-    """Short monthly email. Cached figures only; never calls the valuation provider."""
+    """Short monthly email. Click-to-reveal; never prints the homeowner's value or equity."""
+    del teaser  # Kept for call-site compatibility; the inbox email never prints figures.
     colors = BRAND["colors"]
     advisor = officer_for_homeowner(homeowner)
-    lender_name = advisor["company"]
-    lender_nmls = advisor["company_nmls"]
     serif = BRAND["fonts"]["display_stack"].replace('"', "'")
     sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
+    address = full_address(homeowner)
+    preheader = f"Your {month_label} home value estimate is ready. Your home report has been updated for {address}."
     sales = sales if sales is not None else comps_for_homeowner(homeowner, allow_sample=True)
     sale_rows = []
     for sale in sales[:3]:
@@ -346,15 +384,15 @@ def email_inner(
     </tr>"""
         )
     return f"""<div class="mail">
+{_email_preheader(preheader)}
 <table role="presentation" width="100%" style="width:100%;background:{colors["paper"]};border-collapse:collapse;">
   <tr><td style="background:{colors["navy"]};padding:20px 24px;text-align:center;">
     <div style="font-family:{serif};font-weight:400;font-size:32px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;">{esc(BRAND["product_name"])}</div>
     <div style="margin-top:6px;font-family:{sans};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:{colors["gold"]};">{esc(month_label)}</div>
   </td></tr>
-  {_email_teaser_block(teaser, colors, serif, sans)}
   <tr><td style="padding:26px 24px 8px;background:{colors["navy"]};text-align:center;color:{colors["paper"]};">
-    <h1 style="font-family:{serif};font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.03em;margin:0;color:{colors["paper"]};">Your new home value estimate is ready</h1>
-    <p style="margin:12px 0 0;font-family:{sans};font-size:15px;color:{colors["gold_soft"]};">{esc(full_address(homeowner))}</p>
+    <h1 style="font-family:{serif};font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.03em;margin:0;color:{colors["paper"]};">Your {esc(month_label)} home value estimate is ready</h1>
+    <p style="margin:12px 0 0;font-family:{sans};font-size:15px;color:{colors["gold_soft"]};">Your home report has been updated for {esc(address)}</p>
     <div style="margin-top:18px;">
       <a class="cta" href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px;">See your value</a>
     </div>
@@ -371,14 +409,7 @@ def email_inner(
     </table>
   </td></tr>
   <tr><td style="padding:4px 20px 16px;background:{colors["paper"]};" data-region="advisor">
-    <table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border:1px solid {colors["line"]};border-radius:18px;">
-      <tr><td style="padding:16px 18px;font-family:{sans};">
-        <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
-        <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
-        <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
-        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};"><a href="tel:{esc(advisor["phone_tel"])}" style="color:{colors["ink_soft"]};text-decoration:none;">{esc(advisor["phone_display"])}</a></div>
-      </td></tr>
-    </table>
+    {_email_advisor_card(advisor, colors, serif, sans, asset_base=asset_base)}
     <span data-region-end="advisor"></span>
   </td></tr>
   <tr><td style="padding:8px 20px 18px;background:{colors["paper"]};">
@@ -389,13 +420,7 @@ def email_inner(
     </div>
   </td></tr>
   <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
-    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">{esc(BRAND["compliance"]["body"])}</p>
-    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
-      {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
-      {esc(lender_name)}, NMLS #{esc(lender_nmls)}<br>
-      {esc(advisor["equal_housing"])}
-    </p>
-    {_unsubscribe_footer(unsubscribe_href, colors, sans)}
+    {_email_compliance_footer(advisor, colors, sans, unsubscribe_href, asset_base=asset_base)}
     <span data-region-end="compliance"></span>
   </td></tr>
 </table>
@@ -452,6 +477,64 @@ document.querySelectorAll("[data-frame]").forEach(function (btn) {{
     return document(title, body)
 
 
+def market_pulse_email_inner(
+    homeowner: dict,
+    report_href: str,
+    month_label: str,
+    *,
+    stats: dict,
+    asset_base: str = "",
+    unsubscribe_href: str = "",
+) -> str:
+    """Mid-month ZIP market email. Uses cached ZIP stats only and never prints this home's value."""
+    colors = BRAND["colors"]
+    advisor = officer_for_homeowner(homeowner)
+    serif = BRAND["fonts"]["display_stack"].replace('"', "'")
+    sans = BRAND["fonts"]["sans_stack"].replace('"', "'")
+    zip_code = str(homeowner.get("zip") or stats.get("zip") or "")
+    temperature = stats.get("temperature") or {}
+    temp_label = temperature.get("headline") or "Market snapshot"
+    sell_note = temperature.get("sell_note") or (
+        f"See how nearby sales in {zip_code} are lining up this month."
+    )
+    preheader = f"{zip_code} market update for {month_label}. Open the {zip_code} report for the local snapshot."
+    detail_bits = []
+    if stats.get("median_price"):
+        detail_bits.append(f"Median nearby sale {money(stats['median_price'])}")
+    if stats.get("median_dom") not in (None, ""):
+        detail_bits.append(f"{int(round(float(stats['median_dom'])))} median days on market")
+    if stats.get("listing_count"):
+        detail_bits.append(f"{int(stats['listing_count'])} cached sales or listings")
+    detail = " · ".join(detail_bits) or f"Cached {zip_code} market figures for {month_label}."
+    cta = f"See {zip_code} report"
+    return f"""<div class="mail">
+{_email_preheader(preheader)}
+<table role="presentation" width="100%" style="width:100%;background:{colors["paper"]};border-collapse:collapse;">
+  <tr><td style="background:{colors["navy"]};padding:20px 24px;text-align:center;">
+    <div style="font-family:{serif};font-weight:400;font-size:32px;line-height:1;color:{colors["paper"]};letter-spacing:-.03em;">{esc(BRAND["product_name"])}</div>
+    <div style="margin-top:6px;font-family:{sans};font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:{colors["gold"]};">{esc(month_label)} · {esc(zip_code)}</div>
+  </td></tr>
+  <tr><td style="padding:26px 24px 18px;background:{colors["navy"]};text-align:center;color:{colors["paper"]};">
+    <div style="font-family:{sans};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["gold"]};font-weight:700;">ZIP market pulse</div>
+    <h1 style="font-family:{serif};font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.03em;margin:10px 0 0;color:{colors["paper"]};">{esc(temp_label)}</h1>
+    <p style="margin:12px 0 0;font-family:{sans};font-size:15px;color:{colors["gold_soft"]};">{esc(detail)}</p>
+    <p style="margin:10px 0 0;font-family:{sans};font-size:14px;color:{colors["gold_soft"]};">{esc(sell_note)}</p>
+    <div style="margin-top:18px;">
+      <a class="cta" href="{esc(report_href)}" style="display:inline-block;background:{colors["accent"]};color:{colors["cream"]};text-decoration:none;font-family:{sans};font-weight:700;font-size:16px;padding:14px 26px;border-radius:999px;">{esc(cta)}</a>
+    </div>
+  </td></tr>
+  <tr><td style="padding:18px 20px 16px;background:{colors["paper"]};" data-region="advisor">
+    {_email_advisor_card(advisor, colors, serif, sans, asset_base=asset_base)}
+    <span data-region-end="advisor"></span>
+  </td></tr>
+  <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
+    {_email_compliance_footer(advisor, colors, sans, unsubscribe_href, asset_base=asset_base)}
+    <span data-region-end="compliance"></span>
+  </td></tr>
+</table>
+</div>"""
+
+
 def _slot(binds: dict, key: str) -> str:
     return esc(binds.get(key, ""))
 
@@ -469,12 +552,41 @@ def _tile(tile_id: str, label: str, bind: str, binds: dict) -> str:
 
 
 def _refi_card(index: int, binds: dict) -> str:
+    breakeven = binds.get(f"refi{index}BreakEven") or ""
+    hidden = "" if breakeven else " hidden"
     return f"""<button type="button" class="refi-card" data-refi="{index}">
   <span class="tile-label" data-k="refi{index}Label">{_slot(binds, f"refi{index}Label")}</span>
   <b data-k="refi{index}Amount">{_slot(binds, f"refi{index}Amount")}</b>
   <span class="refi-rate" data-k="refi{index}Rate">{_slot(binds, f"refi{index}Rate")}</span>
+  <span class="refi-breakeven" data-k="refi{index}BreakEven"{hidden}>{esc(breakeven)}</span>
   <span class="tile-more" data-k="refi{index}Note">{_slot(binds, f"refi{index}Note")}</span>
 </button>"""
+
+
+def _market_section(homeowner: dict, report: dict) -> str:
+    pulse = report.get("pulse") or {}
+    zip_code = str(homeowner.get("zip") or pulse.get("zip") or "")
+    temperature = pulse.get("temperature") or {}
+    advisor = officer_for_homeowner(homeowner)
+    headline = temperature.get("headline") or f"{zip_code} market snapshot"
+    sell_note = temperature.get("sell_note") or (
+        f"Nearby sales help explain how the {zip_code} market is moving this month."
+    )
+    basis = temperature.get("basis") or ""
+    details = "".join(
+        f'<div><span class="eyebrow">{esc(item["label"])}</span><b>{esc(item["value"])}</b></div>'
+        for item in (pulse.get("details") or [])
+        if item.get("label") not in {"This estimate", "Market temperature"}
+    )
+    return f"""<section class="block market-card" id="market">
+    <p class="eyebrow">Market &amp; comps</p>
+    <h2>{esc(zip_code)} market temperature</h2>
+    <p class="temp-pill">{esc(headline)}</p>
+    {f'<p class="fine">{esc(basis)}</p>' if basis else ""}
+    <p class="fine market-note">{esc(sell_note)}</p>
+    <div class="pulse-stats">{details}</div>
+    <button type="button" class="btn" data-open-message="Market" data-cta-intent="ask_market">Ask {esc(advisor["first_name"])} about the {esc(zip_code)} market</button>
+  </section>"""
 
 
 def _comp_strip(homeowner: dict, sales: list[dict] | None = None) -> str:
@@ -547,6 +659,7 @@ def page_dashboard(report: dict) -> str:
             "token": homeowner["token"],
             "baseValue": state["baseValue"],
             "history": report["history"],
+            "historyKind": report.get("history_kind") or "illustrative",
             "cashout": report["cashout"],
             "purchasing": report["purchasing"],
             "refiCards": report["refi_cards"],
@@ -615,7 +728,7 @@ def page_dashboard(report: dict) -> str:
     <div class="chart-wrap">
       <svg id="value-chart" viewBox="0 0 360 180" role="img" aria-label="Estimated value history"></svg>
       <div id="chart-tip" class="chart-tip" hidden></div>
-      <p class="chart-hint">Tap + hold on graph</p>
+      <p class="chart-hint" id="chart-hint">{esc(report.get("history_label") or "Illustrative path from purchase to today")} · Tap + hold on graph</p>
     </div>
     <button type="button" class="pulse" id="open-pulse"><span data-k="zipPulse">{_slot(binds, "zipPulse")}</span> · See why</button>
   </section>
@@ -675,6 +788,8 @@ def page_dashboard(report: dict) -> str:
     </div>
     <button type="button" class="btn" data-open-message="PMI" data-cta-intent="drop_pmi">Ask {esc(advisor["first_name"])} about dropping PMI</button>
   </section>
+
+  {_market_section(homeowner, report)}
 
   {_comp_strip(homeowner, report.get("comps"))}
 
@@ -812,24 +927,11 @@ def intro_email_inner(homeowner: dict, start_href: str, touch: dict, unsubscribe
     </div>
   </td></tr>
   <tr><td style="padding:22px 24px;background:{colors["paper"]};" data-region="advisor">
-    <table role="presentation" width="100%" style="width:100%;background:{colors["card"]};border:1px solid {colors["line"]};border-radius:18px;">
-      <tr><td style="padding:16px 18px;font-family:{sans};">
-        <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{colors["muted"]};font-weight:700;">Your loan officer</div>
-        <div style="margin-top:6px;font-family:{serif};font-size:26px;line-height:1.05;color:{colors["navy"]};">{esc(advisor["name"])}</div>
-        <div style="margin-top:4px;font-size:13px;color:{colors["ink_soft"]};">{esc(advisor["role"])} · NMLS #{esc(advisor["nmls"])}</div>
-        <div style="margin-top:2px;font-size:13px;color:{colors["ink_soft"]};"><a href="tel:{esc(advisor["phone_tel"])}" style="color:{colors["ink_soft"]};text-decoration:none;">{esc(advisor["phone_display"])}</a></div>
-      </td></tr>
-    </table>
+    {_email_advisor_card(advisor, colors, serif, sans, asset_base=base_url())}
     <span data-region-end="advisor"></span>
   </td></tr>
   <tr><td style="padding:8px 24px 22px;background:{colors["paper_deep"]};" data-region="compliance">
-    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:10px 0;">{esc(BRAND["compliance"]["body"])}</p>
-    <p style="font-family:{sans};font-size:12px;line-height:1.5;color:{colors["muted"]};margin:0;">
-      {esc(advisor["name"])}, {esc(advisor["role"])}, NMLS #{esc(advisor["nmls"])}<br>
-      {esc(advisor["company"])}, NMLS #{esc(advisor["company_nmls"])}<br>
-      {esc(advisor["equal_housing"])}
-    </p>
-    {_unsubscribe_footer(unsubscribe_href, colors, sans)}
+    {_email_compliance_footer(advisor, colors, sans, unsubscribe_href, asset_base=base_url())}
     <span data-region-end="compliance"></span>
   </td></tr>
 </table>

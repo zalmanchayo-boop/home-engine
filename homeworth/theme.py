@@ -401,6 +401,18 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
 .refi-card b {{ font-size: 22px; color: var(--navy); }}
 .refi-rate {{ display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }}
 .refi-card .tile-more {{ display: block; line-height: 1.25; }}
+.refi-breakeven {{
+  display: block; margin: 0 0 6px; color: var(--gold-ink); font-size: 12px; font-weight: 700;
+}}
+.market-card {{ text-align: center; }}
+.market-card h2 {{ margin-bottom: 10px; }}
+.temp-pill {{
+  display: inline-flex; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px;
+  background: var(--gold-soft); color: var(--gold-ink); font-weight: 700; font-size: 14px;
+}}
+.market-note {{ max-width: 36ch; margin: 0 auto 12px; }}
+.market-card .pulse-stats {{ text-align: left; }}
+.market-card .btn {{ margin-top: 8px; }}
 .refi-asof {{ margin: 12px 0 0; text-align: center; }}
 .pulse-stats {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 12px 0; }}
 .pulse-stats b {{ display: block; font-family: var(--display); font-size: 24px; color: var(--navy); }}
@@ -582,7 +594,9 @@ table.grid td.numcell {{ font-variant-numeric: tabular-nums; white-space: nowrap
   .rewards, .pair {{ grid-template-columns: 1fr; }}
 }}
 @media (max-width: 420px) {{
+  .refi-card {{ min-height: 168px; padding: 10px 8px; }}
   .refi-card b {{ font-size: 18px; }}
+  .refi-breakeven {{ font-size: 11px; line-height: 1.25; }}
   .tile b {{ font-size: 28px; }}
 }}
 @media (min-width: 720px) {{

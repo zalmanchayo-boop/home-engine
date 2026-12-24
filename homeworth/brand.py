@@ -52,6 +52,7 @@ BRAND: dict = {
         "nmls": "1775411",
         "phone_display": "917-499-9599",
         "phone_tel": "+19174999599",
+        "headshot_path": "/hw-static/zalman-headshot.jpg",
     },
     "lender": {
         "legal_name": "Meadowbrook Financial Mortgage Bankers Corp.",

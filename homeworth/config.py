@@ -29,8 +29,34 @@ def resend_api_key() -> str:
     return env("RESEND_API_KEY")
 
 
+def _parse_from_header(raw: str) -> tuple[str, str]:
+    text = (raw or "").strip()
+    if "<" in text and text.endswith(">"):
+        name, _, rest = text.partition("<")
+        address = rest[:-1].strip()
+        return name.strip().strip('"'), address
+    if "@" in text:
+        return "", text
+    return text, ""
+
+
+def sending_address() -> str:
+    """Mailbox used for HomeWorth mail. Display name is applied separately."""
+    _name, address = _parse_from_header(from_email())
+    return address or "hello@myhomeequitynow.com"
+
+
+def advisor_sender_name() -> str:
+    return env("HOMEWORTH_ADVISOR_NAME", "Zalman Chayo") or "Zalman Chayo"
+
+
 def from_email() -> str:
     return env("HOMEWORTH_FROM_EMAIL", "HomeWorth <digest@home-engine.onrender.com>")
+
+
+def homeowner_from_email() -> str:
+    """Homeowner-facing From header: advisor name with the configured sending address."""
+    return f"{advisor_sender_name()} <{sending_address()}>"
 
 
 def reply_to() -> str:

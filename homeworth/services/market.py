@@ -15,12 +15,157 @@ import httpx
 
 from ..config import env, rentcast_api_key, rentcast_configured
 from ..fmt import compact_money, money
-from ..store import get_zip_market, log_api_usage, save_zip_market
+from ..store import (
+    get_cached_comps,
+    get_cached_comps_for_zip,
+    get_zip_market,
+    log_api_usage,
+    save_zip_market,
+)
 
 HttpGet = Callable[..., Any]
 
 MARKETS_URL = "https://api.rentcast.io/v1/markets"
 CACHE_SECONDS = 30 * 24 * 3600
+
+# Market Temperature thresholds, using cached ZIP stats only.
+# Days on market is the primary signal because it is present on both cached
+# comps and optional RentCast ZIP market rows.
+#   Hot / Seller's market: median DOM <= 30
+#   Balanced market:       median DOM 31-59
+#   Cool / Buyer's market: median DOM >= 60
+# If DOM is missing, a cached listing/sale count is used as a fallback:
+#   Hot if count <= 12, Cool if count >= 40, otherwise Balanced.
+# Partial payloads never raise; unknown stays unlabeled rather than guessed
+# from a homeowner's own estimate.
+HOT_DOM_MAX = 30
+COOL_DOM_MIN = 60
+HOT_LISTING_MAX = 12
+COOL_LISTING_MIN = 40
+
+TEMPERATURE_COPY = {
+    "hot": {
+        "key": "hot",
+        "label": "Hot",
+        "market": "Seller's market",
+        "headline": "Hot · Seller's market",
+        "sell_note": (
+            "Thinking about selling? Nearby homes are moving quickly. Pricing and "
+            "preparation still decide how a listing is received."
+        ),
+    },
+    "balanced": {
+        "key": "balanced",
+        "label": "Balanced",
+        "market": "Balanced market",
+        "headline": "Balanced market",
+        "sell_note": (
+            "Should you sell now? Local supply and demand look mixed. Timing, "
+            "condition, and price still matter more than a single month's snapshot."
+        ),
+    },
+    "cool": {
+        "key": "cool",
+        "label": "Cool",
+        "market": "Buyer's market",
+        "headline": "Cool · Buyer's market",
+        "sell_note": (
+            "Thinking about selling? Nearby homes are taking longer to sell. "
+            "Pricing and presentation tend to matter more in a slower stretch."
+        ),
+    },
+}
+
+
+def _as_float(value) -> float | None:
+    if value in (None, ""):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number
+
+
+def classify_market_temperature(
+    *,
+    median_dom: float | None = None,
+    listing_count: float | int | None = None,
+) -> dict[str, Any] | None:
+    """Classify Hot / Balanced / Cool from cached ZIP stats. Safe on partial fields."""
+    days = _as_float(median_dom)
+    listings = _as_float(listing_count)
+    key = None
+    basis = ""
+    if days is not None and days >= 0:
+        if days <= HOT_DOM_MAX:
+            key = "hot"
+        elif days >= COOL_DOM_MIN:
+            key = "cool"
+        else:
+            key = "balanced"
+        basis = f"median {int(round(days))} days on market"
+    elif listings is not None and listings > 0:
+        if listings <= HOT_LISTING_MAX:
+            key = "hot"
+        elif listings >= COOL_LISTING_MIN:
+            key = "cool"
+        else:
+            key = "balanced"
+        basis = f"{int(round(listings))} cached sales or listings"
+    if not key:
+        return None
+    copy = dict(TEMPERATURE_COPY[key])
+    copy["basis"] = basis
+    copy["median_dom"] = days
+    copy["listing_count"] = int(listings) if listings is not None else None
+    return copy
+
+
+def cached_zip_stats(zip_code: str, property_key: str = "") -> dict[str, Any] | None:
+    """Read ZIP market stats from SQLite only. Never calls RentCast."""
+    zip_code = str(zip_code or "").strip()
+    property_key = str(property_key or "").strip()
+    comps: list[dict] = []
+    if property_key:
+        comps = get_cached_comps(property_key)
+    if not comps and zip_code:
+        comps = get_cached_comps_for_zip(zip_code)
+    market = get_zip_market(zip_code) if zip_code else None
+    derived = stats_from_comps(comps) if comps else {}
+    median_price = derived.get("median_price")
+    median_ppsf = derived.get("median_ppsf")
+    median_dom = derived.get("median_dom")
+    listing_count = derived.get("comp_count") or derived.get("listing_count") or 0
+    source = "cached_comps" if comps else ""
+    as_of = ""
+    if market:
+        if market.get("median_price") not in (None, ""):
+            median_price = _as_float(market.get("median_price"))
+        if market.get("median_ppsf") not in (None, ""):
+            median_ppsf = _as_float(market.get("median_ppsf"))
+        if market.get("median_dom") not in (None, ""):
+            median_dom = _as_float(market.get("median_dom"))
+        if market.get("listing_count") not in (None, ""):
+            listing_count = int(_as_float(market.get("listing_count")) or 0)
+        as_of = str(market.get("as_of") or "")[:10]
+        source = "rentcast_market"
+    if not source and not median_price and median_dom is None and not listing_count:
+        return None
+    if not comps and not market:
+        return None
+    temperature = classify_market_temperature(median_dom=median_dom, listing_count=listing_count)
+    return {
+        "zip": zip_code,
+        "median_price": median_price,
+        "median_ppsf": median_ppsf,
+        "median_dom": median_dom,
+        "listing_count": listing_count,
+        "as_of": as_of,
+        "source": source or "cached_comps",
+        "comp_count": derived.get("comp_count") or 0,
+        "temperature": temperature,
+    }
 
 
 def market_stats_enabled() -> bool:
@@ -236,6 +381,10 @@ def zip_pulse(
         summary_bits.append(compare)
     summary_bits.append("Estimates only. Not an appraisal or a commitment to lend.")
 
+    temperature = classify_market_temperature(median_dom=median_dom, listing_count=listing_count)
+    if temperature:
+        details.insert(0, {"label": "Market temperature", "value": temperature["headline"]})
+
     return {
         "zip": zip_code,
         "headline": headline,
@@ -246,4 +395,5 @@ def zip_pulse(
         "median_dom": median_dom,
         "listing_count": listing_count,
         "source": "rentcast_market" if market and market.get("median_price") else "cached_comps",
+        "temperature": temperature,
     }

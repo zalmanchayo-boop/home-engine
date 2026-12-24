@@ -26,7 +26,7 @@ CHECKIN_INTENTS = {
 }
 ACTIONABLE_CHECKINS = {key for key in CHECKIN_INTENTS if key != "checking_in"}
 
-MESSAGE_TOPICS = ("PMI", "HELOC", "Refi", "Tuned Value", "General")
+MESSAGE_TOPICS = ("PMI", "HELOC", "Refi", "Tuned Value", "Market", "General")
 CTA_TOPICS = {
     "drop_pmi": "PMI",
     "explore_heloc": "HELOC",
@@ -40,6 +40,7 @@ CTA_TOPICS = {
     "ask_invest": "General",
     "ask_rent_buy": "General",
     "ask_sell": "General",
+    "ask_market": "Market",
 }
 
 

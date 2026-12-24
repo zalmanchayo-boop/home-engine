@@ -52,6 +52,7 @@ CTA_INTENT_MAP = {
     "explore_heloc": "cashout_tap",
     "ask_cashout": "cashout_tap",
     "drop_pmi": "ask_advisor",
+    "ask_market": "ask_advisor",
 }
 
 
@@ -261,6 +262,30 @@ def init_db(path: str | Path) -> None:
             CREATE INDEX IF NOT EXISTS idx_hw_checkins_token ON hw_checkins(token, id DESC);
             CREATE INDEX IF NOT EXISTS idx_hw_messages_token ON hw_messages(token, id DESC);
             CREATE INDEX IF NOT EXISTS idx_hw_referrals_by ON hw_referrals(referred_by_token);
+            CREATE TABLE IF NOT EXISTS hw_avm_snapshots (
+                property_key TEXT NOT NULL,
+                snapshot_month TEXT NOT NULL,
+                estimated_value REAL NOT NULL,
+                source TEXT,
+                created_at REAL NOT NULL,
+                PRIMARY KEY (property_key, snapshot_month)
+            );
+            CREATE TABLE IF NOT EXISTS market_pulse_sends (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                homeowner_id INTEGER,
+                token TEXT NOT NULL,
+                email TEXT,
+                year_month TEXT NOT NULL,
+                status TEXT NOT NULL,
+                dry_run INTEGER NOT NULL DEFAULT 0,
+                provider_id TEXT,
+                detail TEXT,
+                ts REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_hw_avm_snapshots_property
+                ON hw_avm_snapshots(property_key, snapshot_month);
+            CREATE INDEX IF NOT EXISTS idx_market_pulse_sends_month
+                ON market_pulse_sends(year_month, token);
             """
         )
         _ensure_column(con, "hw_engagement", "synced", "INTEGER NOT NULL DEFAULT 0")
@@ -350,6 +375,7 @@ def init_db(path: str | Path) -> None:
     _assign_default_loan_officer()
     _backfill_opted_in()
     _seed_homeowners()
+    _backfill_avm_snapshots()
     from .services.loan_officers import repair_loan_officer_display_names
 
     repair_loan_officer_display_names()
@@ -717,7 +743,15 @@ def get_monthly_valuation(
         ).fetchone()
         if row is not None:
             con.execute("COMMIT")
-            return _row_to_valuation(row, True)
+            cached = _row_to_valuation(row, True)
+            record_avm_snapshot(
+                property_key,
+                ym,
+                float(cached.value),
+                source=cached.source,
+                created_at=cached.pulled_at,
+            )
+            return cached
 
         estimate = provider.estimate_value(property_key=property_key, address=address)
         usage = getattr(provider, "last_usage", None)
@@ -761,7 +795,15 @@ def get_monthly_valuation(
             "SELECT * FROM hw_valuations WHERE property_key = ? AND year_month = ?",
             (property_key, ym),
         ).fetchone()
-        return _row_to_valuation(row, False)
+        valuation = _row_to_valuation(row, False)
+        record_avm_snapshot(
+            property_key,
+            ym,
+            float(valuation.value),
+            source=valuation.source,
+            created_at=valuation.pulled_at,
+        )
+        return valuation
     except Exception:
         try:
             con.execute("ROLLBACK")
@@ -1658,6 +1700,175 @@ def record_intro_send(
         con.close()
 
 
+def record_avm_snapshot(
+    property_key: str,
+    snapshot_month: str,
+    estimated_value: float,
+    *,
+    source: str | None = None,
+    created_at: float | None = None,
+) -> None:
+    """Store one real AVM point per property per month. Never calls a provider."""
+    if _db_path is None or not property_key or not snapshot_month:
+        return
+    try:
+        value = float(estimated_value)
+    except (TypeError, ValueError):
+        return
+    if value <= 0:
+        return
+    con = _connect()
+    try:
+        con.execute(
+            """
+            INSERT INTO hw_avm_snapshots (
+                property_key, snapshot_month, estimated_value, source, created_at
+            ) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(property_key, snapshot_month) DO UPDATE SET
+                estimated_value = excluded.estimated_value,
+                source = excluded.source,
+                created_at = excluded.created_at
+            """,
+            (
+                property_key,
+                snapshot_month,
+                value,
+                (source or "").strip() or None,
+                float(created_at if created_at is not None else time.time()),
+            ),
+        )
+        con.commit()
+    except sqlite3.Error:
+        return
+    finally:
+        con.close()
+
+
+def list_avm_snapshots(property_key: str) -> list[dict[str, Any]]:
+    if _db_path is None or not property_key:
+        return []
+    con = _connect()
+    try:
+        rows = con.execute(
+            """
+            SELECT property_key, snapshot_month, estimated_value, source, created_at
+            FROM hw_avm_snapshots
+            WHERE property_key = ?
+            ORDER BY snapshot_month ASC
+            """,
+            (property_key,),
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    finally:
+        con.close()
+    return [
+        {
+            "property_key": row["property_key"],
+            "snapshot_month": row["snapshot_month"],
+            "estimated_value": float(row["estimated_value"]),
+            "source": row["source"] or "",
+            "created_at": float(row["created_at"] or 0),
+        }
+        for row in rows
+    ]
+
+
+def _backfill_avm_snapshots() -> None:
+    """Copy cached monthly valuations into snapshot history. Zero provider calls."""
+    if _db_path is None:
+        return
+    con = _connect()
+    try:
+        con.execute(
+            """
+            INSERT OR IGNORE INTO hw_avm_snapshots (
+                property_key, snapshot_month, estimated_value, source, created_at
+            )
+            SELECT property_key, year_month, value, source, pulled_at
+            FROM hw_valuations
+            WHERE value IS NOT NULL AND value > 0
+            """
+        )
+        con.commit()
+    except sqlite3.Error:
+        return
+    finally:
+        con.close()
+
+
+def last_market_pulse_send(token: str, year_month: str | None = None) -> dict[str, Any] | None:
+    con = _connect()
+    try:
+        if year_month:
+            row = con.execute(
+                """
+                SELECT * FROM market_pulse_sends
+                WHERE token = ? AND year_month = ? AND dry_run = 0 AND status = 'sent'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (token, year_month),
+            ).fetchone()
+        else:
+            row = con.execute(
+                """
+                SELECT * FROM market_pulse_sends
+                WHERE token = ? AND dry_run = 0 AND status = 'sent'
+                ORDER BY id DESC LIMIT 1
+                """,
+                (token,),
+            ).fetchone()
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "token": row["token"],
+        "year_month": row["year_month"],
+        "status": row["status"],
+        "ts": row["ts"],
+        "provider_id": row["provider_id"],
+    }
+
+
+def record_market_pulse_send(
+    *,
+    homeowner_id: int | None,
+    token: str,
+    email: str,
+    year_month: str,
+    status: str,
+    dry_run: bool,
+    provider_id: str | None = None,
+    detail: str | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO market_pulse_sends (
+                homeowner_id, token, email, year_month, status, dry_run, provider_id, detail, ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                homeowner_id,
+                token,
+                email,
+                year_month,
+                status,
+                1 if dry_run else 0,
+                provider_id,
+                detail,
+                time.time(),
+            ),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
 def latest_cached_valuation(property_key: str) -> dict[str, Any] | None:
     """Most recent SQLite valuation for a property. Never calls a provider."""
     if not property_key or _db_path is None:
@@ -2273,6 +2484,8 @@ def reset_tables() -> None:
         con.execute("DELETE FROM hw_referrals")
         con.execute("DELETE FROM cron_runs")
         con.execute("DELETE FROM email_webhook_log")
+        con.execute("DELETE FROM hw_avm_snapshots")
+        con.execute("DELETE FROM market_pulse_sends")
         con.execute(
             """
             UPDATE hw_homeowners

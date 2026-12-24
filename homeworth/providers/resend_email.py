@@ -5,7 +5,7 @@ from typing import Any, Callable, Optional
 
 import httpx
 
-from ..config import from_email, reply_to, resend_api_key
+from ..config import from_email, homeowner_from_email, reply_to, resend_api_key
 
 RESEND_URL = "https://api.resend.com/emails"
 HttpPost = Callable[..., Any]
@@ -21,12 +21,17 @@ def send_email(
     http_post: HttpPost | None = None,
     api_key: str | None = None,
     timeout: float = 20.0,
+    from_addr: str | None = None,
+    homeowner_facing: bool = False,
 ) -> dict:
     key = (api_key if api_key is not None else resend_api_key()).strip()
     if not key:
         raise RuntimeError("RESEND_API_KEY is not configured")
+    sender = (from_addr or "").strip()
+    if not sender:
+        sender = homeowner_from_email() if homeowner_facing else from_email()
     payload = {
-        "from": from_email(),
+        "from": sender,
         "to": [to],
         "subject": subject,
         "html": html,
