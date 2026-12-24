@@ -251,7 +251,7 @@ class PageTests(unittest.TestCase):
         page = self.client.get(f"/digest-demo/email/{token}")
         self.assertEqual(page.status_code, 200)
         self.assertIn("See your value", page.text)
-        self.assertIn("Your new home value estimate is ready", page.text)
+        self.assertIn("home value estimate is ready", page.text)
         self.assertIn("Nearby comps", page.text)
         self.assertIn("266 10th St #3", page.text)
         self.assertIn("/hw-static/comps/11215-266-10th.jpg", page.text)

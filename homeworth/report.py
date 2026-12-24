@@ -178,11 +178,24 @@ def build_report(
         compare=compare,
         down_pct=assumptions.down_pct,
     )
-    value_history = _value_history(
+    snapshots = []
+    try:
+        from .store import list_avm_snapshots
+
+        snapshots = list_avm_snapshots(homeowner.get("property_key") or "")
+    except Exception:
+        snapshots = []
+    value_history, history_kind = _value_history(
         purchase_price=purchase_price,
         purchase_date=purchase_date,
         current_value=value,
         as_of=as_of,
+        snapshots=snapshots,
+    )
+    history_label = (
+        "Tracked monthly estimates"
+        if history_kind == "tracked"
+        else "Illustrative path from purchase to today"
     )
     purchasing = _purchasing_block(
         tradeup=tradeup,
@@ -266,6 +279,8 @@ def build_report(
         "refi": refi,
         "tradeup": tradeup,
         "history": value_history,
+        "history_kind": history_kind,
+        "history_label": history_label,
         "purchasing": purchasing,
         "cashout": cashout,
         "refi_cards": refi_cards,
@@ -682,14 +697,17 @@ def _binds(report: dict) -> dict[str, str]:
         "refi1Amount": report["refi_cards"]["cards"][0]["amount"],
         "refi1Rate": report["refi_cards"]["cards"][0]["rate"],
         "refi1Note": report["refi_cards"]["cards"][0]["note"],
+        "refi1BreakEven": report["refi_cards"]["cards"][0].get("break_even") or "",
         "refi2Label": report["refi_cards"]["cards"][1]["label"],
         "refi2Amount": report["refi_cards"]["cards"][1]["amount"],
         "refi2Rate": report["refi_cards"]["cards"][1]["rate"],
         "refi2Note": report["refi_cards"]["cards"][1]["note"],
+        "refi2BreakEven": report["refi_cards"]["cards"][1].get("break_even") or "",
         "refi3Label": report["refi_cards"]["cards"][2]["label"],
         "refi3Amount": report["refi_cards"]["cards"][2]["amount"],
         "refi3Rate": report["refi_cards"]["cards"][2]["rate"],
         "refi3Note": report["refi_cards"]["cards"][2]["note"],
+        "refi3BreakEven": report["refi_cards"]["cards"][2].get("break_even") or "",
         "cashAvail": money(report["cashout"]["available"]),
         "cashLead": report["cashout"]["lead"],
         "tuneUse": f"Use {money(val['value'])}",
@@ -744,7 +762,93 @@ def _zip_pulse(zip_code: str) -> str:
     return f"{zip_code} market snapshot"
 
 
-def _value_history(*, purchase_price: float | None, purchase_date: date | None, current_value: float, as_of: date) -> list[dict]:
+def _month_point(year_month: str, value: float) -> dict:
+    year, month = str(year_month).split("-")[:2]
+    stamp = date(int(year), int(month), 1)
+    return {
+        "t": f"{stamp.year:04d}-{stamp.month:02d}",
+        "label": stamp.strftime("%b %Y"),
+        "value": round(float(value)),
+    }
+
+
+def _tracked_history(
+    *,
+    purchase_price: float | None,
+    purchase_date: date | None,
+    current_value: float,
+    as_of: date,
+    snapshots: list[dict],
+) -> list[dict] | None:
+    points: list[dict] = []
+    seen: set[str] = set()
+    real = [
+        row
+        for row in snapshots or []
+        if row.get("snapshot_month") and float(row.get("estimated_value") or 0) > 0
+    ]
+    use_tracked = len(real) >= 2 or (bool(purchase_price and purchase_price > 0) and len(real) >= 1)
+    if not use_tracked:
+        return None
+    if purchase_price and purchase_price > 0 and purchase_date is not None:
+        stamp = purchase_date.replace(day=1)
+        key = f"{stamp.year:04d}-{stamp.month:02d}"
+        points.append(
+            {
+                "t": key,
+                "label": stamp.strftime("%b %Y"),
+                "value": round(purchase_price),
+            }
+        )
+        seen.add(key)
+    for row in real:
+        key = str(row["snapshot_month"])
+        point = _month_point(key, float(row["estimated_value"]))
+        if key in seen:
+            points = [point if item["t"] == key else item for item in points]
+        else:
+            points.append(point)
+            seen.add(key)
+    current_key = f"{as_of.year:04d}-{as_of.month:02d}"
+    current_point = _month_point(current_key, current_value)
+    if current_key in seen:
+        points = [current_point if item["t"] == current_key else item for item in points]
+    else:
+        points.append(current_point)
+    points.sort(key=lambda item: item["t"])
+    return points if len(points) >= 2 else None
+
+
+def _value_history(
+    *,
+    purchase_price: float | None,
+    purchase_date: date | None,
+    current_value: float,
+    as_of: date,
+    snapshots: list[dict] | None = None,
+) -> tuple[list[dict], str]:
+    """Tracked monthly AVM points when enough real snapshots exist; otherwise an illustrative path."""
+    tracked = _tracked_history(
+        purchase_price=purchase_price,
+        purchase_date=purchase_date,
+        current_value=current_value,
+        as_of=as_of,
+        snapshots=list(snapshots or []),
+    )
+    if tracked:
+        return tracked, "tracked"
+    return (
+        _illustrative_history(
+            purchase_price=purchase_price,
+            purchase_date=purchase_date,
+            current_value=current_value,
+            as_of=as_of,
+        ),
+        "illustrative",
+    )
+
+
+def _illustrative_history(*, purchase_price: float | None, purchase_date: date | None, current_value: float, as_of: date) -> list[dict]:
     """Illustrative path from purchase price to the current estimate. Not a live AVM series."""
     if not purchase_price or purchase_price <= 0 or purchase_date is None:
         months = 12
@@ -908,6 +1012,17 @@ def _refi_cards(
     saved_15 = current_int_10 - new_int_15
     saved_arm = current_int_5 - new_int_arm
 
+    closing = round(balance * CLOSING_COST_PCT, 2) if balance > 0 else 0.0
+
+    def break_even_label(new_pi: float) -> str:
+        savings = contractual - new_pi
+        if savings <= 25 or closing <= 0:
+            return ""
+        months = math.ceil(closing / savings)
+        if months < 1 or months > 180:
+            return ""
+        return f"Est. break-even: ~{months} months"
+
     keep_rate = save_30 <= 25
     if pmi["original_monthly"] > 0 and pmi["removable"]:
         title = "PMI may be ready to drop"
@@ -931,6 +1046,7 @@ def _refi_cards(
                 "amount": compact_money(heloc_available),
                 "rate": rate(note_rate),
                 "note": "Available equity",
+                "break_even": "",
                 "detail": (
                     f"The current note is illustrated at {rate(note_rate)}. A HELOC illustration "
                     f"prices a second lien separately, with about {money(heloc_available)} available "
@@ -944,6 +1060,7 @@ def _refi_cards(
                 "amount": compact_money(pi_15) + "/mo",
                 "rate": rate(rate_15),
                 "note": "Illustrated payment",
+                "break_even": break_even_label(pi_15),
                 "detail": (
                     f"A new 15-year illustration at {rate(rate_15)} is about {money(pi_15)} "
                     f"principal and interest each month, versus {money(contractual)} today. "
@@ -957,6 +1074,7 @@ def _refi_cards(
                 "amount": compact_money(pi_arm) + "/mo",
                 "rate": rate(rate_arm),
                 "note": "Adjusts after 5 yrs",
+                "break_even": break_even_label(pi_arm),
                 "detail": (
                     f"A 5/1 ARM illustration starts at {rate(rate_arm)} with about {money(pi_arm)} "
                     "principal and interest. After five years the rate can change. "
@@ -974,6 +1092,7 @@ def _refi_cards(
                 "amount": f"+{compact_money(saved_30)}" if saved_30 > 0 else compact_money(pi_30) + "/mo",
                 "rate": rate(compare),
                 "note": "Saved over 10 yrs" if saved_30 > 0 else "Illustrated payment",
+                "break_even": break_even_label(pi_30),
                 "detail": (
                     f"At {rate(compare)}, a new 30-year illustration is about {money(pi_30)} "
                     f"principal and interest, versus {money(contractual)} today "
@@ -987,6 +1106,7 @@ def _refi_cards(
                 "amount": f"+{compact_money(saved_15)}" if saved_15 > 0 else compact_money(pi_15) + "/mo",
                 "rate": rate(rate_15),
                 "note": "Saved over 10 yrs" if saved_15 > 0 else "Illustrated payment",
+                "break_even": break_even_label(pi_15),
                 "detail": (
                     f"A 15-year illustration at {rate(rate_15)} is about {money(pi_15)} "
                     f"principal and interest each month. The payment can rise while total interest falls."
@@ -999,6 +1119,7 @@ def _refi_cards(
                 "amount": f"+{compact_money(saved_arm)}" if saved_arm > 0 else compact_money(pi_arm) + "/mo",
                 "rate": rate(rate_arm),
                 "note": "Saved over 5 yrs" if saved_arm > 0 else "Illustrated payment",
+                "break_even": break_even_label(pi_arm),
                 "detail": (
                     f"A 5/1 ARM illustration starts at {rate(rate_arm)} with about {money(pi_arm)} "
                     "principal and interest. After five years the rate can change."

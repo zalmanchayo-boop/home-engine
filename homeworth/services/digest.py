@@ -5,7 +5,6 @@ from datetime import date, datetime, timezone
 
 from ..amort import loan_pi, payments_made, walk_balance
 from ..config import base_url
-from ..fmt import money
 from ..providers.resend_email import send_email
 from ..seed import full_address, full_name
 from ..store import (
@@ -58,40 +57,17 @@ def illustrated_balance(homeowner: dict, *, as_of: date | None = None) -> float 
 
 
 def cached_email_teaser(homeowner: dict) -> dict | None:
-    """Personalized teaser from SQLite cache only. Zero RentCast calls."""
+    """Curiosity teaser from SQLite cache only. Never includes dollar or equity figures."""
     cached = latest_cached_valuation(homeowner.get("property_key") or "")
-    if not cached or cached.get("value") in (None, ""):
-        return None
-    value = float(cached["value"])
-    if value <= 0:
-        return None
-    balance = illustrated_balance(homeowner)
-    equity = None
-    equity_pct = None
-    if balance is not None:
-        equity = round(value - float(balance), 2)
-        equity_pct = (equity / value) if value else 0
-    if equity is not None and equity_pct is not None and equity_pct >= 0.35 and equity > 0:
-        pct = int(round(equity_pct * 100))
-        return {
-            "kind": "equity",
-            "kicker": "Illustrated equity",
-            "headline": f"About {pct}% of this home is illustrated as equity",
-            "detail": f"Estimated equity {money(equity)} · estimated value {money(value)}",
-            "value": value,
-            "equity": equity,
-            "equity_pct": equity_pct,
-            "year_month": cached.get("year_month"),
-        }
+    month_label = _month_label(str((cached or {}).get("year_month") or month_key()))
+    address = full_address(homeowner)
     return {
-        "kind": "value",
-        "kicker": "Estimated home value",
-        "headline": money(value),
-        "detail": "A cached HomeWorth estimate. Open the report for the full picture.",
-        "value": value,
-        "equity": equity,
-        "equity_pct": equity_pct,
-        "year_month": cached.get("year_month"),
+        "kind": "ready",
+        "kicker": "Monthly home report",
+        "headline": f"Your {month_label} home value estimate is ready",
+        "detail": f"Your home report has been updated for {address}. Open it to see this month's figures.",
+        "year_month": (cached or {}).get("year_month"),
+        "has_cache": bool(cached and cached.get("value") not in (None, "")),
     }
 
 
@@ -161,7 +137,7 @@ def send_monthly_digest(
             "month": ym,
         }
     html = render_digest_html(homeowner, year_month=ym)
-    subject = f"Your { _month_label(ym) } HomeWorth estimate is ready"
+    subject = f"Your {_month_label(ym)} home value estimate is ready"
     preview = {
         "ok": True,
         "dry_run": dry_run,
@@ -199,6 +175,7 @@ def send_monthly_digest(
             ),
             headers=homeowner_mail_headers(homeowner),
             http_post=http_post,
+            homeowner_facing=True,
         )
     except Exception as exc:
         record_digest_send(

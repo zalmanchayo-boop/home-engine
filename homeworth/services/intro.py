@@ -168,6 +168,7 @@ def send_intro_touch(
             text=f"{preview['subject']}: {preview['start_url']}\nUnsubscribe: {unsubscribe_url(homeowner)}",
             headers=homeowner_mail_headers(homeowner),
             http_post=http_post,
+            homeowner_facing=True,
         )
 
         record_intro_send(

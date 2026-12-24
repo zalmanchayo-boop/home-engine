@@ -9,9 +9,10 @@ from ..store import claim_cron_run, finish_cron_run, last_cron_run, list_cron_ru
 from .digest import send_due_digests
 from .intro import send_due_intro_sequence
 from .lo_alerts import iso_week_key, send_daily_recaps, send_weekly_recaps
+from .market_pulse import send_due_market_pulses
 
 ET = ZoneInfo("America/New_York")
-JOBS = ("intro_sequence", "monthly_digest", "lo_daily", "lo_weekly")
+JOBS = ("intro_sequence", "monthly_digest", "market_pulse", "lo_daily", "lo_weekly")
 
 
 def now_et(when: datetime | None = None) -> datetime:
@@ -24,7 +25,7 @@ def now_et(when: datetime | None = None) -> datetime:
 
 def period_key_for(job: str, when: datetime | None = None) -> str:
     current = now_et(when)
-    if job == "monthly_digest":
+    if job in {"monthly_digest", "market_pulse"}:
         return f"{current.year:04d}-{current.month:02d}"
     if job == "lo_weekly":
         return iso_week_key(current.date())
@@ -43,6 +44,8 @@ def due_jobs(when: datetime | None = None) -> list[str]:
         due.append("intro_sequence")
     if current.day == 1 and minutes >= 9 * 60 + 30:
         due.append("monthly_digest")
+    if current.day >= 15 and minutes >= 9 * 60 + 30:
+        due.append("market_pulse")
     return due
 
 
@@ -53,6 +56,9 @@ def _run_job_body(job: str, *, dry_run: bool, http_post=None, when: datetime | N
     if job == "monthly_digest":
         month = f"{current.year:04d}-{current.month:02d}"
         return send_due_digests(month, dry_run=dry_run, http_post=http_post)
+    if job == "market_pulse":
+        month = f"{current.year:04d}-{current.month:02d}"
+        return send_due_market_pulses(month, dry_run=dry_run, http_post=http_post)
     if job == "lo_daily":
         return send_daily_recaps(dry_run=dry_run, day=current.date(), http_post=http_post)
     if job == "lo_weekly":

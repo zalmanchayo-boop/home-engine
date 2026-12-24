@@ -14,6 +14,7 @@ from .pages import document, esc
 from .seed import full_address, full_name
 from .services.cron import cron_status, run_job
 from .services.digest import send_due_digests, send_monthly_digest
+from .services.market_pulse import send_due_market_pulses, send_market_pulse
 from .services.homeowners import import_homeowners_csv, upsert_homeowner
 from .services.intro import preview_intro, send_intro_touch
 from .services.lo_alerts import preview_email, send_daily_recaps, send_weekly_recaps
@@ -205,6 +206,7 @@ def _cron_card() -> str:
     labels = {
         "intro_sequence": "Intro sequence",
         "monthly_digest": "Monthly digest",
+        "market_pulse": "ZIP market pulse",
         "lo_daily": "LO daily recap",
         "lo_weekly": "LO weekly recap",
     }
@@ -240,6 +242,7 @@ def _cron_card() -> str:
           <option value="all">All jobs</option>
           <option value="intro_sequence">Intro sequence</option>
           <option value="monthly_digest">Monthly digest</option>
+          <option value="market_pulse">ZIP market pulse</option>
           <option value="lo_daily">LO daily recap</option>
           <option value="lo_weekly">LO weekly recap</option>
         </select>
@@ -963,6 +966,25 @@ async def api_send_digests(request: Request):
         result = send_monthly_digest(int(homeowner_id), dry_run=dry_run, year_month=month)
         return result
     return send_due_digests(month, dry_run=dry_run)
+
+
+@router.post("/api/homeworth/market-pulse/send")
+async def api_send_market_pulse(request: Request):
+    denied = _require_api(request)
+    if denied:
+        return denied
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    dry_run = bool(body.get("dry_run") or body.get("dryRun"))
+    homeowner_id = body.get("homeowner_id") or body.get("homeownerId")
+    month = body.get("month_key") or body.get("month") or month_key()
+    if homeowner_id:
+        return send_market_pulse(int(homeowner_id), dry_run=dry_run, year_month=month)
+    return send_due_market_pulses(month, dry_run=dry_run)
 
 
 @router.get("/api/homeworth/status")

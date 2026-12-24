@@ -8,7 +8,8 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | --- | --- |
 | `RENTCAST_API_KEY` | Live AVM + sold comps. Called only when a homeowner opens `/d/<token>` and this month's SQLite cache is empty. |
 | `RESEND_API_KEY` | Sends the monthly click-to-reveal email. |
-| `HOMEWORTH_FROM_EMAIL` | Verified Resend sender, for example `HomeWorth <digest@yourdomain.com>`. |
+| `HOMEWORTH_FROM_EMAIL` | Verified Resend sender address, for example `HomeWorth <hello@myhomeequitynow.com>`. Homeowner emails use `HOMEWORTH_ADVISOR_NAME` as the display name and keep this mailbox. |
+| `HOMEWORTH_ADVISOR_NAME` | Display name on homeowner-facing emails. Defaults to `Zalman Chayo`. |
 | `HOMEWORTH_REPLY_TO` | Defaults to `zchayo@mfmbankers.com`. |
 | `HOMEWORTH_BASE_URL` | Defaults to `https://home-engine.onrender.com`. Used for absolute email links and photos. |
 | `HOMEWORTH_ADMIN_TOKEN` | Bearer / query / cookie token for `/admin/homeworth` and `/api/homeworth/*`. |
@@ -24,7 +25,7 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 
 ## Cost rules
 
-- Sending a monthly email never calls RentCast.
+- Sending a monthly email or mid-month ZIP market pulse never calls RentCast.
 - Opening `/d/<token>` checks SQLite for `property_id + YYYY-MM`. A live pull happens at most once per property per month.
 - Tune Value, refresh, and later opens that month reuse the cache.
 - `api_usage_log` records each RentCast attempt so monthly spend is visible on `/admin/homeworth`.
@@ -44,6 +45,7 @@ Local development can open `/admin/homeworth` with `HOMEWORTH_DEV_ADMIN=1` when 
 - Events: `GET /api/homeworth/events?since=<iso>&unsynced=1`
 - Mark synced: `POST /api/homeworth/events/mark-synced` with `{"ids":[1,2]}`
 - Send: `POST /api/homeworth/digests/send` with `{"dry_run": true}` and optional `homeowner_id` or `month_key`
+- Mid-month ZIP pulse: `POST /api/homeworth/market-pulse/send` with `{"dry_run": true}` and optional `homeowner_id` or `month_key`
 - Unsubscribe: `GET /unsubscribe/<token>` and one-click `POST /unsubscribe/<token>`
 - Resend webhook: `POST /api/homeworth/webhooks/resend` for `email.bounced` and `email.complained`
 - Cron runner: `POST /api/homeworth/cron/run` with `{"job":"all","dry_run":true}`
@@ -90,4 +92,6 @@ Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN
 
 On Render, add two Cron Jobs that `curl` those endpoints. A bot routine can hit the same URLs. Optional JSON fields: `date=YYYY-MM-DD` (daily), `week_ending=YYYY-MM-DD` (weekly), and `loan_officer_id`. Dry-run with `"dry_run": true` to preview without sending. Running the same day or ISO week twice does not double-send.
 
-The in-process scheduler (`HOMEWORTH_AUTO_SCHEDULER=true`) checks every 15 minutes in America/New_York and runs due jobs idempotently: loan-officer daily at/after 8:00 AM, weekly on Mondays at/after 8:15 AM, intro sequence daily at/after 9:00 AM, and monthly digest on the 1st at/after 9:30 AM. You can also `POST /api/homeworth/cron/run`. Completed live runs are stored in SQLite `cron_runs` so restarts never double-send.
+The in-process scheduler (`HOMEWORTH_AUTO_SCHEDULER=true`) checks every 15 minutes in America/New_York and runs due jobs idempotently: loan-officer daily at/after 8:00 AM, weekly on Mondays at/after 8:15 AM, intro sequence daily at/after 9:00 AM, monthly digest on the 1st at/after 9:30 AM, and the ZIP market pulse on/after the 15th at/after 9:30 AM. You can also `POST /api/homeworth/cron/run`. Completed live runs are stored in SQLite `cron_runs` so restarts never double-send.
+
+Market Temperature uses cached ZIP stats only: Hot / Seller's market when median days on market is 30 or fewer, Cool / Buyer's market at 60 or more, otherwise Balanced. If days on market is missing, a cached listing count of 12 or fewer is treated as Hot and 40 or more as Cool. Homeowner emails never print that homeowner's estimated value or equity.

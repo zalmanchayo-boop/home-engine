@@ -325,7 +325,7 @@ class LaunchBlockerTests(unittest.TestCase):
         homeowner = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
         preview = send_monthly_digest(homeowner["id"], dry_run=True)
         self.assertNotIn("Illustrated equity", preview["html"])
-        self.assertIn("A private update is ready", preview["html"])
+        self.assertIn("home value estimate is ready", preview["html"])
         self.assertEqual(preview["rentcast_calls"], 0)
 
         get_monthly_valuation(
@@ -338,22 +338,17 @@ class LaunchBlockerTests(unittest.TestCase):
         html = send_monthly_digest(homeowner["id"], dry_run=True)["html"]
         self.assertIn("See your value", html)
         self.assertNotIn("Stylized home value trend", html)
-        if teaser["kind"] == "equity":
-            self.assertIn("Illustrated equity", html)
-            self.assertIn("illustrated as equity", html)
-        else:
-            self.assertIn("Estimated home value", html)
-            self.assertIn(teaser["headline"], html)
+        self.assertIn("home value estimate is ready", html)
+        self.assertNotIn("Illustrated equity", html)
+        self.assertNotIn("Estimated home value", html)
+        self.assertNotIn("illustrated as equity", html)
         self.assertNotIn("guaranteed", html.lower())
 
         low = get_homeowner_by_email(by_scenario("pmi_removal")["email"])
         get_monthly_valuation(low["property_key"], low["address"], DemoProvider())
-        low_teaser = cached_email_teaser(low)
-        self.assertIsNotNone(low_teaser)
         low_html = send_monthly_digest(low["id"], dry_run=True)["html"]
-        if (low_teaser.get("equity_pct") or 0) < 0.35:
-            self.assertEqual(low_teaser["kind"], "value")
-            self.assertIn("Estimated home value", low_html)
+        self.assertIn("See your value", low_html)
+        self.assertNotIn("Estimated home value", low_html)
 
         with patch("homeworth.providers.rentcast.httpx.get") as rentcast:
             send_monthly_digest(homeowner["id"], dry_run=True)

@@ -83,6 +83,17 @@
     if (equity && next.equityPct != null) equity.style.width = next.equityPct + "%";
     if (balance && next.equityPct != null) balance.style.width = Math.max(0, 100 - next.equityPct) + "%";
     if (data.history) history = data.history;
+    if (data.historyKind) {
+      var hint = document.getElementById("chart-hint");
+      if (hint) {
+        hint.textContent = (data.historyKind === "tracked"
+          ? "Tracked monthly estimates"
+          : "Illustrative path from purchase to today") + " · Tap + hold on graph";
+      }
+    }
+    document.querySelectorAll(".refi-breakeven").forEach(function (el) {
+      el.hidden = !String(el.textContent || "").trim();
+    });
     if (data.cashout) cashout = data.cashout;
     if (data.purchasing) purchasing = data.purchasing;
     if (data.refiCards) refiCards = data.refiCards;
@@ -332,6 +343,10 @@
   drawChart();
   renderRuler();
   buckets.tune = Math.round(tuneValue / tuneStep);
+  if (window.location.hash === "#market") {
+    var market = document.getElementById("market");
+    if (market) market.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   document.getElementById("open-tune").addEventListener("click", function () {
     triggerHaptic();
