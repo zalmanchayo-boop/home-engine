@@ -93,6 +93,7 @@ class Phase2Tests(unittest.TestCase):
         os.environ["RESEND_API_KEY"] = "re_test_key"
         os.environ["HOMEWORTH_BASE_URL"] = "https://home-engine.onrender.com"
         os.environ["HOMEWORTH_LO_ALERTS_DISABLED"] = "1"
+        os.environ.pop("HOMEWORTH_REPLY_TO", None)
         self.rentcast_calls = []
         self.resend_calls = []
 
@@ -177,7 +178,8 @@ class Phase2Tests(unittest.TestCase):
             self.assertEqual(self.rentcast_calls, [])
             self.assertEqual(api_usage_summary()["calls"], 0)
             payload = self.resend_calls[0]["kwargs"]["json"]
-            self.assertEqual(payload["reply_to"], "zchayo@mfmbankers.com")
+            self.assertNotEqual(payload.get("reply_to"), "zchayo@mfmbankers.com")
+            self.assertTrue(str(payload.get("text") or "").strip())
             self.assertIn("https://home-engine.onrender.com/", payload["html"])
 
             again = send_monthly_digest(homeowner["id"], dry_run=False)

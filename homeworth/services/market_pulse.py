@@ -13,6 +13,7 @@ from ..store import (
     month_key,
     record_market_pulse_send,
 )
+from .email_text import market_pulse_plain_text
 from .market import cached_zip_stats
 from .suppression import homeowner_mail_headers, is_suppressed, suppression_skip, unsubscribe_url
 
@@ -53,6 +54,23 @@ def render_market_pulse_html(homeowner: dict, *, year_month: str | None = None) 
         "<!doctype html><html><body style=\"margin:0;background:#f9f7f1;\">"
         + inner
         + "</body></html>"
+    )
+
+
+def render_market_pulse_text(homeowner: dict, *, year_month: str | None = None) -> str | None:
+    stats = market_stats_for_homeowner(homeowner)
+    if not stats:
+        return None
+    ym = year_month or month_key()
+    zip_code = str(homeowner.get("zip") or stats.get("zip") or "")
+    temperature = stats.get("temperature") or {}
+    return market_pulse_plain_text(
+        homeowner,
+        zip_code=zip_code,
+        month_label=_month_label(ym),
+        dashboard_url=f"{base_url()}/d/{homeowner['token']}?src=market_email#market",
+        unsubscribe_href=unsubscribe_url(homeowner),
+        temperature_label=str(temperature.get("headline") or temperature.get("label") or ""),
     )
 
 
@@ -112,6 +130,7 @@ def send_market_pulse(
             "month": ym,
         }
     html = render_market_pulse_html(homeowner, year_month=ym)
+    text = render_market_pulse_text(homeowner, year_month=ym) or ""
     temperature = stats.get("temperature") or {}
     zip_code = str(homeowner.get("zip") or stats.get("zip") or "")
     subject = pulse_subject(zip_code, temperature)
@@ -127,6 +146,7 @@ def send_market_pulse(
         "month": ym,
         "subject": subject,
         "html": html,
+        "text": text,
         "dashboard_url": dashboard_url,
         "unsubscribe_url": unsubscribe_url(homeowner),
         "temperature": temperature,
@@ -149,10 +169,7 @@ def send_market_pulse(
             to=homeowner["email"],
             subject=subject,
             html=html,
-            text=(
-                f"See your {zip_code} market report: {dashboard_url}\n"
-                f"Unsubscribe: {preview['unsubscribe_url']}"
-            ),
+            text=text,
             headers=homeowner_mail_headers(homeowner),
             http_post=http_post,
             homeowner_facing=True,

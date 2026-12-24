@@ -280,15 +280,14 @@ def unsubscribe_get(token: str):
 
 @router.post("/unsubscribe/{token}")
 async def unsubscribe_post(token: str, request: Request):
+    """RFC 8058 one-click unsubscribe. No CSRF or session; idempotent opt-out."""
     homeowner = _unsubscribe_homeowner(token)
     if homeowner is None:
         return JSONResponse({"error": "not_found"}, status_code=404)
     if not homeowner.get("email_suppressed"):
         suppress_by_token(token, "unsubscribed")
-    content_type = (request.headers.get("content-type") or "").lower()
-    if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
-        saved = _unsubscribe_homeowner(token) or homeowner
-        return HTMLResponse(page_unsubscribe(saved))
+    # Consume the RFC 8058 body (`List-Unsubscribe=One-Click`) when present.
+    await request.body()
     return JSONResponse({"ok": True, "unsubscribed": True})
 
 
