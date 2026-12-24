@@ -15,6 +15,7 @@ from ..store import (
     month_key,
     record_digest_send,
 )
+from .email_text import digest_plain_text
 from .suppression import homeowner_mail_headers, is_suppressed, suppression_skip, unsubscribe_url
 from .valuation import comps_for_homeowner
 
@@ -92,6 +93,16 @@ def render_digest_html(homeowner: dict, *, year_month: str | None = None) -> str
     )
 
 
+def render_digest_text(homeowner: dict, *, year_month: str | None = None) -> str:
+    ym = year_month or month_key()
+    return digest_plain_text(
+        homeowner,
+        month_label=_month_label(ym),
+        dashboard_url=f"{base_url()}/d/{homeowner['token']}?src=email",
+        unsubscribe_href=unsubscribe_url(homeowner),
+    )
+
+
 def send_monthly_digest(
     homeowner_id: int,
     dry_run: bool = False,
@@ -137,6 +148,7 @@ def send_monthly_digest(
             "month": ym,
         }
     html = render_digest_html(homeowner, year_month=ym)
+    text = render_digest_text(homeowner, year_month=ym)
     subject = f"Your {_month_label(ym)} home value estimate is ready"
     preview = {
         "ok": True,
@@ -149,6 +161,7 @@ def send_monthly_digest(
         "month": ym,
         "subject": subject,
         "html": html,
+        "text": text,
         "dashboard_url": f"{base_url()}/d/{homeowner['token']}?src=email",
         "unsubscribe_url": unsubscribe_url(homeowner),
         "rentcast_calls": 0,
@@ -169,10 +182,7 @@ def send_monthly_digest(
             to=homeowner["email"],
             subject=subject,
             html=html,
-            text=(
-                f"See your { _month_label(ym) } home value: {preview['dashboard_url']}\n"
-                f"Unsubscribe: {preview['unsubscribe_url']}"
-            ),
+            text=text,
             headers=homeowner_mail_headers(homeowner),
             http_post=http_post,
             homeowner_facing=True,

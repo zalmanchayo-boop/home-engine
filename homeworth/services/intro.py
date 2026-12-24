@@ -18,6 +18,7 @@ from ..store import (
     list_homeowners,
     record_intro_send,
 )
+from .email_text import intro_plain_text
 from .suppression import homeowner_mail_headers, is_suppressed, suppression_skip, unsubscribe_url
 
 ET = ZoneInfo("America/New_York")
@@ -80,6 +81,13 @@ def preview_intro(homeowner: dict, touch_number: int) -> dict[str, Any]:
         "touch_number": touch_number,
         "subject": touch["subject"],
         "html": render_intro_html(homeowner, touch_number),
+        "text": intro_plain_text(
+            homeowner,
+            subject=touch["subject"],
+            line=touch["line"],
+            start_url=start_href(homeowner),
+            unsubscribe_href=unsubscribe_url(homeowner),
+        ),
         "start_url": start_href(homeowner),
         "email": homeowner.get("email"),
         "name": full_name(homeowner),
@@ -165,7 +173,7 @@ def send_intro_touch(
             to=homeowner["email"],
             subject=preview["subject"],
             html=preview["html"],
-            text=f"{preview['subject']}: {preview['start_url']}\nUnsubscribe: {unsubscribe_url(homeowner)}",
+            text=preview["text"],
             headers=homeowner_mail_headers(homeowner),
             http_post=http_post,
             homeowner_facing=True,

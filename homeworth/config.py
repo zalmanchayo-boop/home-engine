@@ -59,8 +59,22 @@ def homeowner_from_email() -> str:
     return f"{advisor_sender_name()} <{sending_address()}>"
 
 
-def reply_to() -> str:
-    return env("HOMEWORTH_REPLY_TO", "zchayo@mfmbankers.com")
+def mailbox_address(raw: str) -> str:
+    """Bare email address from a From/Reply-To header value."""
+    _name, address = _parse_from_header(raw)
+    return (address or (raw or "").strip()).strip()
+
+
+def reply_to(*, homeowner_facing: bool = False) -> str:
+    """Reply-To mailbox. Explicit HOMEWORTH_REPLY_TO always wins.
+
+    Homeowner mail defaults to the same-domain sending address so Gmail,
+    Outlook, and Yahoo do not see a cross-domain Reply-To mismatch.
+    """
+    explicit = env("HOMEWORTH_REPLY_TO")
+    if explicit:
+        return mailbox_address(explicit) or explicit
+    return sending_address()
 
 
 def base_url() -> str:

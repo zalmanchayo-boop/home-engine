@@ -10,7 +10,7 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `RESEND_API_KEY` | Sends the monthly click-to-reveal email. |
 | `HOMEWORTH_FROM_EMAIL` | Verified Resend sender address, for example `HomeWorth <hello@myhomeequitynow.com>`. Homeowner emails use `HOMEWORTH_ADVISOR_NAME` as the display name and keep this mailbox. |
 | `HOMEWORTH_ADVISOR_NAME` | Display name on homeowner-facing emails. Defaults to `Zalman Chayo`. |
-| `HOMEWORTH_REPLY_TO` | Defaults to `zchayo@mfmbankers.com`. |
+| `HOMEWORTH_REPLY_TO` | Optional Reply-To override. When unset, homeowner mail replies to the same-domain sending address from `HOMEWORTH_FROM_EMAIL` (for example `hello@myhomeequitynow.com`). Set this only when replies should go to a different mailbox. |
 | `HOMEWORTH_BASE_URL` | Defaults to `https://home-engine.onrender.com`. Used for absolute email links and photos. |
 | `HOMEWORTH_ADMIN_TOKEN` | Bearer / query / cookie token for `/admin/homeworth` and `/api/homeworth/*`. |
 | `GOOGLE_MAPS_API_KEY` | Optional. Used for Places autocomplete on `/start`. `HOMEWORTH_GOOGLE_MAPS_API_KEY` is accepted as an alias. When unset, `/start` uses the free `/api/homeworth/address-suggest` US typeahead. |
