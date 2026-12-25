@@ -21,6 +21,7 @@ from .geo_pages import (
 from .guides import GUIDES, GUIDES_HUB, guide_by_slug
 from .markets import MARKETS, MARKETS_HUB, market_by_slug
 from .pages import _equal_housing, _mark, esc
+from .reviews import LENDER_ID, aggregate_rating, proof_strip_html
 
 COMPLIANCE_STREET = "110 Stewart Ave"
 COMPLIANCE_CITY = "Hicksville"
@@ -70,10 +71,16 @@ def _organization_schema() -> dict:
     }
 
 
-def _lender_schema(*, url: str, area_served: list, service_type: str) -> dict:
+def _lender_schema(
+    *,
+    url: str,
+    area_served: list,
+    service_type: str,
+    include_rating: bool = False,
+) -> dict:
     advisor = BRAND["advisor"]
     lender = BRAND["lender"]
-    return {
+    schema = {
         "@context": "https://schema.org",
         "@type": ["FinancialService", "MortgageLender"],
         "name": f"{advisor['name']} · {BRAND['product_name']}",
@@ -105,6 +112,11 @@ def _lender_schema(*, url: str, area_served: list, service_type: str) -> dict:
         "slogan": "Financing options and terms depend on borrower and property eligibility.",
         "sameAs": same_as_urls(),
     }
+    if include_rating:
+        schema["@id"] = LENDER_ID
+        schema["@type"] = ["LocalBusiness", "FinancialService", "MortgageLender"]
+        schema["aggregateRating"] = aggregate_rating()
+    return schema
 
 
 def _article_schema(guide: dict, canonical: str) -> dict:
@@ -299,6 +311,7 @@ def page_guides_hub() -> str:
   <p class="eyebrow">{esc(GUIDES_HUB["eyebrow"])}</p>
   <h1>{esc(GUIDES_HUB["h1"])}</h1>
   <p class="lede geo-lede">{esc(GUIDES_HUB["intro"])}</p>
+  {proof_strip_html()}
   <div class="geo-cta-actions">
     <a class="btn" href="/start?source=guides">Start with your home's value</a>
     <a class="btn secondary" href="tel:{esc(PHONE_TEL)}">Call {esc(COMPLIANCE_PHONE_DISPLAY)}</a>
@@ -321,6 +334,7 @@ def page_guides_hub() -> str:
                 {"@type": "State", "name": "Florida"},
             ],
             service_type="Home equity and mortgage guides",
+            include_rating=True,
         ),
         _person_schema(),
         _organization_schema(),
@@ -424,6 +438,7 @@ def page_markets_hub() -> str:
   <p class="eyebrow">{esc(MARKETS_HUB["eyebrow"])}</p>
   <h1>{esc(MARKETS_HUB["h1"])}</h1>
   <p class="lede geo-lede">{esc(MARKETS_HUB["intro"])}</p>
+  {proof_strip_html()}
   <div class="geo-cta-actions">
     <a class="btn" href="/start?source=markets">Start with your home's value</a>
     <a class="btn secondary" href="tel:{esc(PHONE_TEL)}">Call {esc(COMPLIANCE_PHONE_DISPLAY)}</a>
@@ -457,6 +472,7 @@ def page_markets_hub() -> str:
                 {"@type": "State", "name": "Florida"},
             ],
             service_type="Regional home equity and mortgage market guides",
+            include_rating=True,
         ),
         _person_schema(),
         _organization_schema(),
