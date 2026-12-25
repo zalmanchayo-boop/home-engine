@@ -256,6 +256,29 @@ footer.legal p {{ margin: 0 0 6px; }}
 .guide-table-wrap {{ overflow-x: auto; margin: 8px 0 4px; }}
 .guide-table {{ min-width: 0; }}
 .guide-table th, .guide-table td {{ white-space: normal; padding-right: 12px; }}
+.hw-review-proof {{
+  background: var(--paper);
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px 12px;
+  margin: 14px 0 8px;
+}}
+.hw-review-kicker {{
+  margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+  font-weight: 700; color: var(--muted);
+}}
+.hw-review-rating {{
+  margin: 0 0 4px; font-family: var(--display); font-size: 24px; line-height: 1.15;
+  color: var(--navy); font-weight: 400;
+}}
+.hw-review-rating b {{ font-weight: 400; }}
+.hw-review-star {{ color: var(--gold); }}
+.hw-review-sources {{ margin: 0 0 8px; font-size: 13px; color: var(--muted); }}
+.hw-review-links {{ display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 8px; }}
+.hw-review-links a {{ color: var(--accent); font-weight: 700; font-size: 14px; text-decoration: none; }}
+.hw-review-links a:hover {{ text-decoration: underline; }}
+.hw-review-advisor {{ margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }}
 .geo-footer-nav {{ margin-top: 8px; }}
 .geo-compliance {{ margin-top: 22px; }}
 .geo-compliance p {{ margin: 0 0 6px; }}
@@ -277,6 +300,8 @@ footer.legal p {{ margin: 0 0 6px; }}
   .geo-hero-ctas .btn {{ width: 100%; }}
   .guide-table {{ font-size: 13px; }}
   .guide-table th, .guide-table td {{ padding: 8px 8px 8px 0; }}
+  .hw-review-rating {{ font-size: 22px; }}
+  .hw-review-proof {{ padding: 12px 14px 10px; }}
 }}
 
 .panel {{ padding: 16px 18px 8px; margin: 18px 0; }}

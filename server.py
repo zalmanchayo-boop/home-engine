@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from providers import get_provider
@@ -366,7 +366,10 @@ def startup() -> None:
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "index.html")
+    from homeworth.reviews import homepage_html
+
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(homepage_html(html))
 
 
 @app.get("/api/health")
