@@ -20,6 +20,7 @@ from .geo_pages import (
     sitemap_xml,
 )
 from .pages import page_dashboard, page_email, page_hub, page_not_found, page_start, page_unsubscribe
+from .seo_pages import page_guide, page_guides_hub, page_market, page_markets_hub
 from .services.suppression import resubscribe, suppress_by_token
 from .report import assumptions_from_body, build_report
 from .seed import HOMEOWNERS, full_address, full_name, get_homeowner
@@ -319,6 +320,32 @@ def brooklyn_hub():
 @router.get("/brooklyn/{slug}", response_class=HTMLResponse)
 def brooklyn_neighborhood(slug: str):
     html = page_brooklyn_child(slug)
+    if html is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    return HTMLResponse(html)
+
+
+@router.get("/guides", response_class=HTMLResponse)
+def guides_hub():
+    return HTMLResponse(page_guides_hub())
+
+
+@router.get("/guides/{slug}", response_class=HTMLResponse)
+def guide_page(slug: str):
+    html = page_guide(slug)
+    if html is None:
+        return HTMLResponse(page_not_found(), status_code=404)
+    return HTMLResponse(html)
+
+
+@router.get("/markets", response_class=HTMLResponse)
+def markets_hub():
+    return HTMLResponse(page_markets_hub())
+
+
+@router.get("/markets/{slug}", response_class=HTMLResponse)
+def market_page(slug: str):
+    html = page_market(slug)
     if html is None:
         return HTMLResponse(page_not_found(), status_code=404)
     return HTMLResponse(html)
