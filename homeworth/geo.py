@@ -2072,7 +2072,10 @@ def all_geo_paths() -> list[str]:
 
 
 def sitemap_paths() -> list[str]:
-    return ["/", "/start", *all_geo_paths()]
+    from .guides import guide_paths
+    from .markets import market_paths
+
+    return ["/", "/start", *all_geo_paths(), *guide_paths(), *market_paths()]
 
 
 def same_as_urls() -> list[str]:

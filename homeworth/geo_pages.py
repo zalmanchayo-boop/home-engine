@@ -168,6 +168,8 @@ def _geo_header(*, eyebrow: str, start_href: str = "/start") -> str:
   </a>
   <nav>
     <span class="pill on-dark">{esc(eyebrow)}</span>
+    <a href="/guides">Guides</a>
+    <a href="/markets">Markets</a>
     <a href="/brooklyn">Brooklyn</a>
     <a href="{esc(start_href)}">See your home's value</a>
   </nav>
@@ -186,6 +188,11 @@ def _compliance_block() -> str:
   <p>{esc(BRAND["compliance"]["body"])}</p>
   <p>{esc(OFFICE_STREET)}, {esc(OFFICE_CITY)}, {esc(OFFICE_REGION)} {esc(OFFICE_POSTAL)}</p>
   <p><a class="nowrap" href="tel:{esc(PHONE_TEL)}">{esc(PHONE_DISPLAY)}</a></p>
+  <p class="geo-footer-nav">
+    <a class="geo-footer-link" href="/guides">Guides</a>
+    · <a class="geo-footer-link" href="/markets">Markets</a>
+    · <a class="geo-footer-link" href="/brooklyn">Brooklyn neighborhoods</a>
+  </p>
   <span data-region-end="compliance"></span>
 </section>"""
 
@@ -520,6 +527,9 @@ def page_brooklyn_child(slug: str) -> str | None:
 
 
 def llms_txt() -> str:
+    from .guides import GUIDES, GUIDES_HUB
+    from .markets import MARKETS, MARKETS_HUB
+
     advisor = BRAND["advisor"]
     lender = BRAND["lender"]
     neighborhood_lines = []
@@ -531,8 +541,20 @@ def llms_txt() -> str:
     service_lines = []
     for hub in SERVICE_HUBS.values():
         service_lines.append(f"- [{hub['nav_label']}]({SITE}{hub['path']}): {hub['hub_blurb']}")
+    guide_lines = [
+        f"- [{GUIDES_HUB['h1']}]({SITE}{GUIDES_HUB['path']}): {GUIDES_HUB['description']}"
+    ]
+    for guide in GUIDES.values():
+        guide_lines.append(f"- [{guide['nav_label']}]({SITE}{guide['path']}): {guide['hub_blurb']}")
+    market_lines = [
+        f"- [{MARKETS_HUB['h1']}]({SITE}{MARKETS_HUB['path']}): {MARKETS_HUB['description']}"
+    ]
+    for market in MARKETS.values():
+        market_lines.append(f"- [{market['nav_label']}]({SITE}{market['path']}): {market['hub_blurb']}")
     neighborhoods = "\n".join(neighborhood_lines)
     services = "\n".join(service_lines)
+    guides = "\n".join(guide_lines)
+    markets = "\n".join(market_lines)
     return f"""# HomeWorth ({SITE.replace("https://", "")})
 
 > HomeWorth is a homeowner equity dashboard and a local Brooklyn/NYC mortgage and home equity advisor resource by {advisor["name"]} (NMLS #{advisor["nmls"]}), {lender["legal_name"]} (NMLS #{lender["nmls"]}), {lender["equal_housing"]}.
@@ -556,6 +578,16 @@ HomeWorth helps homeowners review estimated home value, loan balance, and equity
 
 - [Start with your home's value]({SITE}/start): Open the HomeWorth homeowner equity dashboard with an address.
 - [Brooklyn hub]({SITE}/brooklyn): Loan-type hubs and neighborhood guides for Brooklyn home equity and mortgages.
+- [Guides]({SITE}/guides): Answer-first Q&A guides for HELOCs, DSCR loans, bank-statement mortgages, and investment-property equity.
+- [Markets]({SITE}/markets): Brooklyn neighborhood pages plus Queens, Nassau County, Northern New Jersey, South Florida, and Central Florida.
+
+## Guides
+
+{guides}
+
+## Markets
+
+{markets}
 
 ## Loan-type service hubs
 

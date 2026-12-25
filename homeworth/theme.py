@@ -249,6 +249,14 @@ footer.legal p {{ margin: 0 0 6px; }}
 }}
 .geo-related-card b {{ font-family: var(--display); font-weight: 400; font-size: 24px; color: var(--navy); letter-spacing: -.03em; }}
 .geo-related-card span {{ color: var(--muted); font-size: 14px; }}
+.guide-answer {{
+  max-width: 68ch; margin: 8px 0 12px; font-size: 18px; line-height: 1.45; color: var(--ink);
+}}
+.guide-qa p {{ max-width: 68ch; }}
+.guide-table-wrap {{ overflow-x: auto; margin: 8px 0 4px; }}
+.guide-table {{ min-width: 0; }}
+.guide-table th, .guide-table td {{ white-space: normal; padding-right: 12px; }}
+.geo-footer-nav {{ margin-top: 8px; }}
 .geo-compliance {{ margin-top: 22px; }}
 .geo-compliance p {{ margin: 0 0 6px; }}
 .geo-compliance a.nowrap {{ white-space: nowrap; }}
@@ -267,6 +275,8 @@ footer.legal p {{ margin: 0 0 6px; }}
   .geo-glance {{ padding: 10px; gap: 8px; }}
   .geo-lead {{ margin: 8px 0 10px; }}
   .geo-hero-ctas .btn {{ width: 100%; }}
+  .guide-table {{ font-size: 13px; }}
+  .guide-table th, .guide-table td {{ padding: 8px 8px 8px 0; }}
 }}
 
 .panel {{ padding: 16px 18px 8px; margin: 18px 0; }}
