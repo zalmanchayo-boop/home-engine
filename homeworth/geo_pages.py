@@ -1,8 +1,6 @@
 """Server-rendered Brooklyn hub and neighborhood landing pages."""
 from __future__ import annotations
 
-import json
-
 from .brand import BRAND
 from .geo import (
     HUB,
@@ -16,16 +14,19 @@ from .geo import (
     SERVICE_HUBS,
     SITE,
     page_by_slug,
-    same_as_urls,
     service_by_slug,
     sitemap_paths,
 )
 from .pages import _equal_housing, _mark, esc
+from .schema import (
+    describedby_link,
+    entity_graph,
+    json_ld_script,
+)
 
 
 def _json_ld(payload: dict | list) -> str:
-    dumped = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
-    return f'<script type="application/ld+json">{dumped}</script>'
+    return json_ld_script(payload)
 
 
 def _area_served(areas: list[dict]) -> list[dict]:
@@ -57,41 +58,25 @@ def _area_served(areas: list[dict]) -> list[dict]:
     return served
 
 
-def _lender_schema(*, url: str, area_served: list, service_type: str) -> dict:
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
+def _brooklyn_address() -> dict:
     return {
-        "@context": "https://schema.org",
-        "@type": ["FinancialService", "MortgageLender"],
-        "name": f"{advisor['name']} · {BRAND['product_name']}",
-        "url": url,
-        "telephone": PHONE_TEL,
-        "image": f"{SITE}/",
-        "priceRange": "Varies by eligibility",
-        "address": {
-            "@type": "PostalAddress",
-            "streetAddress": OFFICE_STREET,
-            "addressLocality": OFFICE_CITY,
-            "addressRegion": OFFICE_REGION,
-            "postalCode": OFFICE_POSTAL,
-            "addressCountry": "US",
-        },
-        "areaServed": area_served,
-        "founder": {
-            "@type": "Person",
-            "name": advisor["name"],
-            "jobTitle": advisor["role"],
-            "identifier": f"NMLS #{advisor['nmls']}",
-        },
-        "parentOrganization": {
-            "@type": "MortgageLender",
-            "name": lender["legal_name"],
-            "identifier": f"NMLS #{lender['nmls']}",
-        },
-        "knowsAbout": service_type,
-        "slogan": "Financing options and terms depend on borrower and property eligibility.",
-        "sameAs": same_as_urls(),
+        "@type": "PostalAddress",
+        "streetAddress": OFFICE_STREET,
+        "addressLocality": OFFICE_CITY,
+        "addressRegion": OFFICE_REGION,
+        "postalCode": OFFICE_POSTAL,
+        "addressCountry": "US",
     }
+
+
+def _page_entity_graph(*, url: str, area_served: list, service_type: str) -> list[dict]:
+    return entity_graph(
+        url=url,
+        area_served=area_served,
+        service_type=service_type,
+        include_local_business=True,
+        address=_brooklyn_address(),
+    )
 
 
 def _faq_schema(faqs: list[dict]) -> dict:
@@ -152,6 +137,7 @@ def _seo_document(
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{esc(fonts["stylesheet"])}">
 <link rel="stylesheet" href="/hw-static/homeworth.css">
+{describedby_link()}
 {extra}
 </head>
 <body>
@@ -329,7 +315,7 @@ def page_brooklyn_hub() -> str:
   {_compliance_block()}
 </main>"""
     json_ld = [
-        _lender_schema(
+        *_page_entity_graph(
             url=f"{SITE}/brooklyn",
             area_served=[
                 {
@@ -420,7 +406,7 @@ def page_geo_neighborhood(slug: str) -> str | None:
 </main>"""
     canonical = f"{SITE}{page['path']}"
     json_ld = [
-        _lender_schema(
+        *_page_entity_graph(
             url=canonical,
             area_served=_area_served(page["area_served"]),
             service_type=page["service_type"],
@@ -505,7 +491,7 @@ def page_service_hub(slug: str) -> str | None:
 </main>"""
     canonical = f"{SITE}{page['path']}"
     json_ld = [
-        _lender_schema(
+        *_page_entity_graph(
             url=canonical,
             area_served=_area_served(page["area_served"]),
             service_type=page["service_type"],
@@ -529,14 +515,14 @@ def page_brooklyn_child(slug: str) -> str | None:
 def llms_txt() -> str:
     from .guides import GUIDES, GUIDES_HUB
     from .markets import MARKETS, MARKETS_HUB
+    from .schema import ADVISOR_LEGAL_NAME, ADVISOR_LICENSED_TITLE, COMPLIANCE_CITY, COMPLIANCE_POSTAL, COMPLIANCE_REGION, COMPLIANCE_STREET
 
     advisor = BRAND["advisor"]
     lender = BRAND["lender"]
     neighborhood_lines = []
     for page in PAGES.values():
-        zips = ", ".join(z for area in page["area_served"] for z in area["zips"])
         neighborhood_lines.append(
-            f"- [{page['nav_label']}]({SITE}{page['path']}): {page['hub_blurb']} ZIPs {zips}."
+            f"- [{page['nav_label']}]({SITE}{page['path']}): {page['hub_blurb']}"
         )
     service_lines = []
     for hub in SERVICE_HUBS.values():
@@ -555,18 +541,28 @@ def llms_txt() -> str:
     services = "\n".join(service_lines)
     guides = "\n".join(guide_lines)
     markets = "\n".join(market_lines)
-    return f"""# HomeWorth ({SITE.replace("https://", "")})
+    return f"""# HomeWorth
 
-> HomeWorth is a homeowner equity dashboard and a local Brooklyn/NYC mortgage and home equity advisor resource by {advisor["name"]} (NMLS #{advisor["nmls"]}), {lender["legal_name"]} (NMLS #{lender["nmls"]}), {lender["equal_housing"]}.
+> HomeWorth ({SITE.replace("https://", "")}) is a homeowner equity dashboard and mortgage/home-equity guidance tool. Homeowners can review estimated home value, loan balance, and equity, then read guidance on HELOCs, DSCR rental loans, bank-statement and Non-QM mortgages, and cash-out refinancing.
 
-HomeWorth helps homeowners review estimated home value, loan balance, and equity. {advisor["name"]} is a {advisor["role"]} who works with Brooklyn and NYC owners and investors on home equity and mortgage options. Financing options and terms depend on borrower and property eligibility. Estimates are not an appraisal or a commitment to lend.
+HomeWorth is the consumer product on this site. Advisor identity and licensing details are listed separately below. Financing options and terms depend on borrower and property eligibility. Estimates are not an appraisal or a commitment to lend.
 
-## Core loan programs
+## Advisor
 
-- HELOCs, including virtual or automated appraisal options where eligible, interest-only draw periods, revolving lines up to $750,000, self-employed options, and investment-property HELOCs.
+- {advisor["name"]} ({ADVISOR_LEGAL_NAME}), {ADVISOR_LICENSED_TITLE}, NMLS #{advisor["nmls"]}
+- Active in NY, NJ, and FL
+- {lender["legal_name"]}, NMLS #{lender["nmls"]}
+- {COMPLIANCE_STREET}, {COMPLIANCE_CITY}, {COMPLIANCE_REGION} {COMPLIANCE_POSTAL}
+- Phone: (917) 499-9599
+- {lender["equal_housing"]}
+- NMLS Consumer Access: https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411
+
+## Core specialties
+
+- HELOCs up to $750,000, including automated or virtual appraisal options where eligible, self-employed options, and investment-property options.
 - DSCR rental property loans qualified mainly on the property's cash flow.
-- Bank-statement, self-employed, and Non-QM mortgages for borrowers whose tax returns do not show full cash flow.
-- Cash-out refinancing when replacing the first mortgage is the structure under review.
+- Bank statement and Non-QM mortgages for borrowers whose tax returns do not show full cash flow.
+- Cash-out refinancing across Brooklyn, NYC, NY, NJ, and FL.
 
 ## Primary service areas
 
@@ -577,9 +573,10 @@ HomeWorth helps homeowners review estimated home value, loan balance, and equity
 ## Key pages
 
 - [Start with your home's value]({SITE}/start): Open the HomeWorth homeowner equity dashboard with an address.
-- [Brooklyn hub]({SITE}/brooklyn): Loan-type hubs and neighborhood guides for Brooklyn home equity and mortgages.
 - [Guides]({SITE}/guides): Answer-first Q&A guides for HELOCs, DSCR loans, bank-statement mortgages, and investment-property equity.
 - [Markets]({SITE}/markets): Brooklyn neighborhood pages plus Queens, Nassau County, Northern New Jersey, South Florida, and Central Florida.
+- [Brooklyn hub]({SITE}/brooklyn): Loan-type hubs and neighborhood guides for Brooklyn home equity and mortgages.
+- [Sitemap]({SITE}/sitemap.xml): Index of public HomeWorth pages.
 
 ## Guides
 
@@ -597,14 +594,19 @@ HomeWorth helps homeowners review estimated home value, loan balance, and equity
 
 {neighborhoods}
 
-## Advisor
+## Authority profiles
 
-- {advisor["name"]}, {advisor["role"]}, NMLS #{advisor["nmls"]}
-- {lender["legal_name"]}, NMLS #{lender["nmls"]}
-- {lender["equal_housing"]}
-- Office: {OFFICE_STREET}, {OFFICE_CITY}, {OFFICE_REGION} {OFFICE_POSTAL}
-- Phone: {PHONE_DISPLAY}
-- NMLS Consumer Access: https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411
+- [Experience.com reviews](https://www.experience.com/reviews/zalman-12642501): Verified client review profile for {advisor["name"]}.
+- [Google Maps](https://maps.app.goo.gl/QL457Dz3kj1V7xvJA): Office listing at {COMPLIANCE_STREET}, {COMPLIANCE_CITY}, {COMPLIANCE_REGION} {COMPLIANCE_POSTAL}.
+- [Qwoted](https://app.qwoted.com/sources/zalman-chayo): Source profile for {advisor["name"]}.
+- [BiggerPockets](https://www.biggerpockets.com/users/zalmanc1): Investor-community profile for {advisor["name"]}.
+- [Nextdoor](https://nextdoor.com/pages/zalmans-mortgage-home-loans-new-york-city-ny/): Neighborhood business page for Zalman's Mortgage.
+- [Meadowbrook loan officer profile](https://mfmbankers.com/loanofficers/zalman-chayo/): Company profile for {advisor["name"]}, NMLS #{advisor["nmls"]}.
+- [X](https://x.com/Zalmanchayo): Public profile for {advisor["name"]}.
+- [Instagram](https://www.instagram.com/zalmansmortgage/): Public profile for Zalman's Mortgage.
+- [LinkedIn](https://www.linkedin.com/in/zalman-chayo-a85519167): Professional profile for {advisor["name"]}.
+- [Facebook](https://www.facebook.com/zalmy.chayo): Public profile for {advisor["name"]}.
+- [NMLS Consumer Access](https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411): License record for NMLS #{advisor["nmls"]}.
 """
 
 
@@ -621,11 +623,58 @@ def sitemap_xml() -> str:
     )
 
 
+_PRIVATE_DISALLOWS = (
+    "Disallow: /admin",
+    "Disallow: /admin/",
+    "Disallow: /api/",
+    "Disallow: /d/",
+    "Disallow: /claim/",
+    "Disallow: /unsubscribe/",
+)
+
+_AI_CRAWLERS = (
+    "GPTBot",
+    "ChatGPT-User",
+    "OAI-SearchBot",
+    "Google-Extended",
+    "GoogleOther",
+    "anthropic-ai",
+    "ClaudeBot",
+    "Claude-Web",
+    "PerplexityBot",
+    "Applebot-Extended",
+    "Amazonbot",
+    "Bytespider",
+    "CCBot",
+    "meta-externalagent",
+    "FacebookBot",
+    "cohere-ai",
+    "YouBot",
+    "Diffbot",
+)
+
+
 def robots_txt() -> str:
-    return (
-        "User-agent: *\n"
-        "Allow: /\n"
-        "Disallow: /admin\n"
-        "Disallow: /api/\n"
-        f"Sitemap: {SITE}/sitemap.xml\n"
+    blocks = [
+        "User-agent: *",
+        "Allow: /",
+        *_PRIVATE_DISALLOWS,
+        "",
+    ]
+    for agent in _AI_CRAWLERS:
+        blocks.extend(
+            [
+                f"User-agent: {agent}",
+                "Allow: /",
+                *_PRIVATE_DISALLOWS,
+                "",
+            ]
+        )
+    blocks.extend(
+        [
+            f"# LLM overview: {SITE}/llms.txt",
+            f"Sitemap: {SITE}/sitemap.xml",
+            "",
+        ]
     )
+    return "\n".join(blocks)

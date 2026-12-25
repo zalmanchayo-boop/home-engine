@@ -9,6 +9,8 @@ from urllib.parse import quote
 
 from .brand import BRAND
 from .config import base_url, google_maps_api_key
+from .geo import SITE
+from .schema import describedby_link, entity_graph_html
 from .fmt import money
 from .seed import full_address, full_name, get_homeowner, nearby_sales, sold_month_label
 from .services.dashboard import CHECKIN_INTENTS, UPGRADE_OPTIONS
@@ -78,6 +80,7 @@ def document(title: str, body: str, *, scripts: tuple[str, ...] = (), extra_head
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{esc(fonts["stylesheet"])}">
 <link rel="stylesheet" href="/hw-static/homeworth.css">
+{describedby_link()}
 {extra_head}
 </head>
 <body>
@@ -1009,9 +1012,12 @@ def page_start(homeowner: dict | None = None, ref: str = "") -> str:
         }
     ).replace("<", "\\u003c")
     maps_key = google_maps_api_key()
-    extra_head = ""
+    extra_head = entity_graph_html(
+        url=f"{SITE}/start",
+        service_type="Homeowner equity dashboard",
+    )
     if maps_key:
-        extra_head = (
+        extra_head += (
             '<script src="https://maps.googleapis.com/maps/api/js?key='
             f'{esc(maps_key)}&libraries=places" async defer></script>'
         )

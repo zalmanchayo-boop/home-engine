@@ -17,6 +17,7 @@ PHONE_TEL = "+19174999599"
 SAME_AS: list[str] = [
     "https://www.experience.com/reviews/zalman-12642501",
     "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA?g_st=ic",
+    "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA",
     "https://www.linkedin.com/in/zalman-chayo-a85519167",
     "https://x.com/Zalmanchayo",
     "https://www.facebook.com/zalmy.chayo",
@@ -25,6 +26,9 @@ SAME_AS: list[str] = [
     "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411",
     "https://www.google.com/maps?cid=17329620819162843282",
     "https://maps.apple.com/place?place-id=IAAC020BDEC05C0EE",
+    "https://app.qwoted.com/sources/zalman-chayo",
+    "https://www.biggerpockets.com/users/zalmanc1",
+    "https://nextdoor.com/pages/zalmans-mortgage-home-loans-new-york-city-ny/",
 ]
 
 HUB = {

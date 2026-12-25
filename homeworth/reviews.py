@@ -6,11 +6,10 @@ quotes are not copied onto HomeWorth pages.
 """
 from __future__ import annotations
 
-import json
-
 from .brand import BRAND
-from .geo import PHONE_TEL, SITE, same_as_urls
+from .geo import SITE
 from .pages import esc
+from .schema import describedby_link, entity_graph_html
 
 # Live Experience.com aggregate as of 2026-12-25.
 RATING_VALUE = "5.0"
@@ -22,12 +21,6 @@ ZILLOW_REVIEW_COUNT = 3
 
 EXPERIENCE_REVIEWS_URL = "https://www.experience.com/reviews/zalman-12642501"
 GOOGLE_REVIEWS_URL = "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA?g_st=ic"
-LENDER_ID = f"{SITE}/#lender"
-
-COMPLIANCE_STREET = "110 Stewart Ave"
-COMPLIANCE_CITY = "Hicksville"
-COMPLIANCE_REGION = "NY"
-COMPLIANCE_POSTAL = "11801"
 
 
 def aggregate_rating() -> dict:
@@ -41,47 +34,25 @@ def aggregate_rating() -> dict:
 
 
 def lender_entity(*, url: str, include_rating: bool = False) -> dict:
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
-    entity = {
-        "@context": "https://schema.org",
-        "@type": ["LocalBusiness", "FinancialService", "MortgageLender"],
-        "@id": LENDER_ID,
-        "name": f"{advisor['name']} · {BRAND['product_name']}",
-        "url": url,
-        "telephone": PHONE_TEL,
-        "image": f"{SITE}/",
-        "priceRange": "Varies by eligibility",
-        "address": {
-            "@type": "PostalAddress",
-            "streetAddress": COMPLIANCE_STREET,
-            "addressLocality": COMPLIANCE_CITY,
-            "addressRegion": COMPLIANCE_REGION,
-            "postalCode": COMPLIANCE_POSTAL,
-            "addressCountry": "US",
-        },
-        "founder": {
-            "@type": "Person",
-            "name": advisor["name"],
-            "jobTitle": advisor["role"],
-            "identifier": f"NMLS #{advisor['nmls']}",
-        },
-        "parentOrganization": {
-            "@type": "MortgageLender",
-            "name": lender["legal_name"],
-            "identifier": f"NMLS #{lender['nmls']}",
-        },
-        "sameAs": same_as_urls(),
-    }
-    if include_rating:
-        entity["aggregateRating"] = aggregate_rating()
-    return entity
+    from .schema import lender_schema
+
+    return lender_schema(
+        url=url,
+        include_rating=include_rating,
+        include_local_business=True,
+        aggregate_rating=aggregate_rating() if include_rating else None,
+        service_type="Homeowner equity dashboard and mortgage guidance",
+    )
 
 
 def homepage_json_ld() -> str:
-    payload = lender_entity(url=f"{SITE}/", include_rating=True)
-    dumped = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
-    return f'<script type="application/ld+json">{dumped}</script>'
+    return entity_graph_html(
+        url=f"{SITE}/",
+        include_rating=True,
+        include_local_business=True,
+        aggregate_rating=aggregate_rating(),
+        service_type="Homeowner equity dashboard and mortgage guidance",
+    )
 
 
 def proof_strip_html(*, compact_home: bool = False) -> str:
@@ -118,6 +89,7 @@ def homepage_html(raw_html: str) -> str:
     fonts = BRAND["fonts"]["stylesheet"]
     head_inject = (
         f'<link rel="stylesheet" href="{esc(fonts)}">'
+        f"{describedby_link()}"
         f"<style>{HOMEPAGE_PROOF_CSS}</style>"
         f"{homepage_json_ld()}"
     )

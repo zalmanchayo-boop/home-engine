@@ -35,6 +35,7 @@ ALL_HTML_PATHS = ["/brooklyn", *SERVICE_PATHS, *NEIGHBORHOOD_PATHS]
 VERIFIED_SAME_AS = [
     "https://www.experience.com/reviews/zalman-12642501",
     "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA?g_st=ic",
+    "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA",
     "https://www.linkedin.com/in/zalman-chayo-a85519167",
     "https://x.com/Zalmanchayo",
     "https://www.facebook.com/zalmy.chayo",
@@ -43,6 +44,9 @@ VERIFIED_SAME_AS = [
     "https://www.nmlsconsumeraccess.org/EntityDetails.aspx/INDIVIDUAL/1775411",
     "https://www.google.com/maps?cid=17329620819162843282",
     "https://maps.apple.com/place?place-id=IAAC020BDEC05C0EE",
+    "https://app.qwoted.com/sources/zalman-chayo",
+    "https://www.biggerpockets.com/users/zalmanc1",
+    "https://nextdoor.com/pages/zalmans-mortgage-home-loans-new-york-city-ny/",
 ]
 X_SAME_AS = "https://x.com/Zalmanchayo"
 
@@ -427,10 +431,13 @@ class BrooklynGeoTests(unittest.TestCase):
         self.assertIn("HomeWorth", text)
         self.assertIn("myhomeequitynow.com", text)
         self.assertIn("Zalman Chayo", text)
+        self.assertIn("Schneur Zalman Chayo", text)
         self.assertIn("NMLS #1775411", text)
         self.assertIn("Meadowbrook Financial Mortgage Bankers Corp.", text)
         self.assertIn("NMLS #177308", text)
         self.assertIn("Equal Housing Lender", text)
+        self.assertIn("110 Stewart Ave, Hicksville, NY 11801", text)
+        self.assertIn("(917) 499-9599", text)
         self.assertIn("HELOC", text)
         self.assertIn("DSCR", text)
         self.assertIn("bank-statement", text.lower())
@@ -459,6 +466,9 @@ class BrooklynGeoTests(unittest.TestCase):
         self.assertEqual(robots.status_code, 200)
         self.assertIn("Sitemap: https://myhomeequitynow.com/sitemap.xml", robots.text)
         self.assertIn("Allow: /", robots.text)
+        self.assertIn("Disallow: /admin", robots.text)
+        self.assertIn("User-agent: GPTBot", robots.text)
+        self.assertIn("https://myhomeequitynow.com/llms.txt", robots.text)
 
     def test_start_ignores_geo_source_query_and_footer_links_hub(self):
         start = self.client.get("/start?source=geo-crown-heights")

@@ -8,7 +8,6 @@ from .geo import (
     PHONE_TEL,
     SERVICE_HUBS,
     SITE,
-    same_as_urls,
 )
 from .geo_pages import (
     _breadcrumb_schema,
@@ -21,7 +20,8 @@ from .geo_pages import (
 from .guides import GUIDES, GUIDES_HUB, guide_by_slug
 from .markets import MARKETS, MARKETS_HUB, market_by_slug
 from .pages import _equal_housing, _mark, esc
-from .reviews import LENDER_ID, aggregate_rating, proof_strip_html
+from .reviews import aggregate_rating, proof_strip_html
+from .schema import PERSON_ID, entity_graph
 
 COMPLIANCE_STREET = "110 Stewart Ave"
 COMPLIANCE_CITY = "Hicksville"
@@ -30,97 +30,24 @@ COMPLIANCE_POSTAL = "11801"
 COMPLIANCE_PHONE_DISPLAY = "(917) 499-9599"
 
 
-def _person_schema() -> dict:
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
-    return {
-        "@context": "https://schema.org",
-        "@type": "Person",
-        "name": advisor["name"],
-        "jobTitle": advisor["role"],
-        "identifier": f"NMLS #{advisor['nmls']}",
-        "telephone": PHONE_TEL,
-        "url": f"{SITE}/",
-        "worksFor": {
-            "@type": "MortgageLender",
-            "name": lender["legal_name"],
-            "identifier": f"NMLS #{lender['nmls']}",
-        },
-        "sameAs": same_as_urls(),
-    }
-
-
-def _organization_schema() -> dict:
-    lender = BRAND["lender"]
-    return {
-        "@context": "https://schema.org",
-        "@type": ["Organization", "MortgageLender"],
-        "name": lender["legal_name"],
-        "identifier": f"NMLS #{lender['nmls']}",
-        "url": f"{SITE}/",
-        "telephone": PHONE_TEL,
-        "address": {
-            "@type": "PostalAddress",
-            "streetAddress": COMPLIANCE_STREET,
-            "addressLocality": COMPLIANCE_CITY,
-            "addressRegion": COMPLIANCE_REGION,
-            "postalCode": COMPLIANCE_POSTAL,
-            "addressCountry": "US",
-        },
-        "areaServed": ["New York", "New Jersey", "Florida"],
-    }
-
-
-def _lender_schema(
+def _page_entity_graph(
     *,
     url: str,
     area_served: list,
     service_type: str,
     include_rating: bool = False,
-) -> dict:
-    advisor = BRAND["advisor"]
-    lender = BRAND["lender"]
-    schema = {
-        "@context": "https://schema.org",
-        "@type": ["FinancialService", "MortgageLender"],
-        "name": f"{advisor['name']} · {BRAND['product_name']}",
-        "url": url,
-        "telephone": PHONE_TEL,
-        "image": f"{SITE}/",
-        "priceRange": "Varies by eligibility",
-        "address": {
-            "@type": "PostalAddress",
-            "streetAddress": COMPLIANCE_STREET,
-            "addressLocality": COMPLIANCE_CITY,
-            "addressRegion": COMPLIANCE_REGION,
-            "postalCode": COMPLIANCE_POSTAL,
-            "addressCountry": "US",
-        },
-        "areaServed": area_served,
-        "founder": {
-            "@type": "Person",
-            "name": advisor["name"],
-            "jobTitle": advisor["role"],
-            "identifier": f"NMLS #{advisor['nmls']}",
-        },
-        "parentOrganization": {
-            "@type": "MortgageLender",
-            "name": lender["legal_name"],
-            "identifier": f"NMLS #{lender['nmls']}",
-        },
-        "knowsAbout": service_type,
-        "slogan": "Financing options and terms depend on borrower and property eligibility.",
-        "sameAs": same_as_urls(),
-    }
-    if include_rating:
-        schema["@id"] = LENDER_ID
-        schema["@type"] = ["LocalBusiness", "FinancialService", "MortgageLender"]
-        schema["aggregateRating"] = aggregate_rating()
-    return schema
+) -> list[dict]:
+    return entity_graph(
+        url=url,
+        area_served=area_served,
+        service_type=service_type,
+        include_rating=include_rating,
+        include_local_business=True,
+        aggregate_rating=aggregate_rating() if include_rating else None,
+    )
 
 
 def _article_schema(guide: dict, canonical: str) -> dict:
-    advisor = BRAND["advisor"]
     lender = BRAND["lender"]
     return {
         "@context": "https://schema.org",
@@ -131,12 +58,7 @@ def _article_schema(guide: dict, canonical: str) -> dict:
         "url": canonical,
         "datePublished": "2026-12-25",
         "dateModified": "2026-12-25",
-        "author": {
-            "@type": "Person",
-            "name": advisor["name"],
-            "jobTitle": advisor["role"],
-            "identifier": f"NMLS #{advisor['nmls']}",
-        },
+        "author": {"@id": PERSON_ID},
         "publisher": {
             "@type": "Organization",
             "name": BRAND["product_name"],
@@ -326,7 +248,7 @@ def page_guides_hub() -> str:
   {_compliance_block()}
 </main>"""
     json_ld = [
-        _lender_schema(
+        *_page_entity_graph(
             url=f"{SITE}/guides",
             area_served=[
                 {"@type": "State", "name": "New York"},
@@ -336,8 +258,6 @@ def page_guides_hub() -> str:
             service_type="Home equity and mortgage guides",
             include_rating=True,
         ),
-        _person_schema(),
-        _organization_schema(),
         _breadcrumb_schema(crumbs),
     ]
     return _seo_document(
@@ -398,13 +318,11 @@ def page_guide(slug: str) -> str | None:
     json_ld = [
         _article_schema(guide, canonical),
         _faq_schema(guide["faqs"]),
-        _lender_schema(
+        *_page_entity_graph(
             url=canonical,
             area_served=guide["area_served"],
             service_type=guide["service_type"],
         ),
-        _person_schema(),
-        _organization_schema(),
         _breadcrumb_schema(crumbs),
     ]
     return _seo_document(
@@ -462,7 +380,7 @@ def page_markets_hub() -> str:
   {_compliance_block()}
 </main>"""
     json_ld = [
-        _lender_schema(
+        *_page_entity_graph(
             url=f"{SITE}/markets",
             area_served=[
                 {"@type": "City", "name": "Brooklyn"},
@@ -474,8 +392,6 @@ def page_markets_hub() -> str:
             service_type="Regional home equity and mortgage market guides",
             include_rating=True,
         ),
-        _person_schema(),
-        _organization_schema(),
         _breadcrumb_schema(crumbs),
     ]
     return _seo_document(
@@ -554,14 +470,12 @@ def page_market(slug: str) -> str | None:
 </main>"""
     canonical = f"{SITE}{page['path']}"
     json_ld = [
-        _lender_schema(
+        *_page_entity_graph(
             url=canonical,
             area_served=page["area_served"],
             service_type=page["service_type"],
         ),
         _faq_schema(page["faqs"]),
-        _person_schema(),
-        _organization_schema(),
         _breadcrumb_schema(crumbs),
     ]
     return _seo_document(
