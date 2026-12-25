@@ -40,11 +40,15 @@ BANNED = (
 REQUIRED_SAME_AS = [
     "https://www.experience.com/reviews/zalman-12642501",
     "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA?g_st=ic",
+    "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA",
     "https://www.linkedin.com/in/zalman-chayo-a85519167",
     "https://x.com/Zalmanchayo",
     "https://www.facebook.com/zalmy.chayo",
     "https://www.instagram.com/zalmansmortgage/",
     "https://mfmbankers.com/loanofficers/zalman-chayo/",
+    "https://app.qwoted.com/sources/zalman-chayo",
+    "https://www.biggerpockets.com/users/zalmanc1",
+    "https://nextdoor.com/pages/zalmans-mortgage-home-loans-new-york-city-ny/",
 ]
 
 
@@ -82,6 +86,8 @@ def _lender(schemas: list[dict]) -> dict:
         if isinstance(types, list) and "MortgageLender" in types and "FinancialService" in types:
             return item
         if types in {"MortgageLender", "FinancialService", "LocalBusiness"}:
+            return item
+        if isinstance(types, list) and "FinancialService" in types:
             return item
     raise AssertionError("missing lender schema")
 

@@ -105,6 +105,8 @@ class GuidesAndMarketsTests(unittest.TestCase):
         hub_types = _schema_types(_json_ld(hub.text))
         self.assertIn("Person", hub_types)
         self.assertIn("Organization", hub_types)
+        self.assertIn("WebSite", hub_types)
+        self.assertIn("Person", hub_types)
         self.assertIn("BreadcrumbList", hub_types)
 
         for guide in GUIDES.values():
