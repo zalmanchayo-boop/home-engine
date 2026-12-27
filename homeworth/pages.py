@@ -1103,6 +1103,7 @@ def page_start(homeowner: dict | None = None, ref: str = "") -> str:
     <p class="fine" id="confirm-status"></p>
   </section>
 
+  <p class="fine start-discover">After the equity check, local pages cover a <a class="geo-inline-link" href="/brooklyn/heloc">Brooklyn HELOC</a>, <a class="geo-inline-link" href="/brooklyn/dscr-loans">Brooklyn DSCR loans</a>, <a class="geo-inline-link" href="/brooklyn/self-employed-mortgages">self-employed mortgages</a>, and an <a class="geo-inline-link" href="/brooklyn/investment-property-heloc">investment-property HELOC</a>. Neighborhood and regional context starts on <a class="geo-inline-link" href="/brooklyn">Brooklyn</a>, <a class="geo-inline-link" href="/guides">guides</a>, and <a class="geo-inline-link" href="/markets">markets</a>.</p>
   <footer class="legal digest-legal" data-region="compliance">
     <p>{esc(advisor["name"])} · NMLS #{esc(advisor["nmls"])}</p>
     <p>{esc(advisor["company"])} · NMLS #{esc(advisor["company_nmls"])}</p>

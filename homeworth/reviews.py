@@ -82,6 +82,9 @@ HOMEPAGE_PROOF_CSS = """
 .hw-review-links a{color:#055AC0;font-weight:700;font-size:14px;text-decoration:none}
 .hw-review-links a:hover{text-decoration:underline}
 .hw-review-advisor{margin:0;font-size:12px;line-height:1.45;color:#465660}
+.hw-home-discover{background:#111417;color:#efe3cc;border:1px solid #1f252b;border-radius:18px;padding:14px 16px;margin:12px 0 8px;font-family:"Inter Tight",Inter,system-ui,sans-serif}
+.hw-home-discover p{margin:0;font-size:14px;line-height:1.5;color:#c9c2b4}
+.hw-home-discover a{color:#d4b483;font-weight:600;text-decoration:underline;text-underline-offset:2px}
 """
 
 
@@ -94,5 +97,23 @@ def homepage_html(raw_html: str) -> str:
         f"{homepage_json_ld()}"
     )
     html = raw_html.replace("</head>", f"{head_inject}</head>", 1)
-    html = html.replace("</header>", f"</header>\n{proof_strip_html(compact_home=True)}", 1)
+    html = html.replace(
+        "</header>",
+        f"</header>\n{proof_strip_html(compact_home=True)}\n{homepage_discover_html()}",
+        1,
+    )
     return html
+
+
+def homepage_discover_html() -> str:
+    return """<aside class="hw-home-discover" data-region="discover">
+  <p>If you already know the loan question, start with a <a class="geo-inline-link" href="/brooklyn/heloc">Brooklyn HELOC</a>,
+  <a class="geo-inline-link" href="/brooklyn/dscr-loans">Brooklyn DSCR loans</a>,
+  <a class="geo-inline-link" href="/brooklyn/self-employed-mortgages">self-employed mortgages</a>,
+  or an <a class="geo-inline-link" href="/brooklyn/investment-property-heloc">investment-property HELOC</a>.
+  Neighborhood notes sit on the <a class="geo-inline-link" href="/brooklyn">Brooklyn</a> hub.
+  Longer explainers, including a <a class="geo-inline-link" href="/guides/self-employed-heloc-brooklyn-ny">self-employed HELOC in Brooklyn</a>
+  and <a class="geo-inline-link" href="/guides/heloc-vs-cash-out-refinance-brooklyn">HELOC vs. cash-out refinance</a>,
+  are in the <a class="geo-inline-link" href="/guides">guides</a>.
+  Regional pages are collected under <a class="geo-inline-link" href="/markets">markets</a>.</p>
+</aside>"""

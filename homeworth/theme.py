@@ -249,6 +249,13 @@ footer.legal p {{ margin: 0 0 6px; }}
 }}
 .geo-related-card b {{ font-family: var(--display); font-weight: 400; font-size: 24px; color: var(--navy); letter-spacing: -.03em; }}
 .geo-related-card span {{ color: var(--muted); font-size: 14px; }}
+.geo-inline-link {{
+  color: var(--accent); font-weight: 600; text-decoration: underline;
+  text-underline-offset: 2px; text-decoration-thickness: 1px;
+}}
+.geo-inline-link:hover {{ color: var(--navy); }}
+.start-discover {{ margin: 16px 0 8px; }}
+.start-discover .geo-inline-link {{ color: var(--accent); }}
 .guide-answer {{
   max-width: 68ch; margin: 8px 0 12px; font-size: 18px; line-height: 1.45; color: var(--ink);
 }}
