@@ -21,6 +21,7 @@ from .guides import GUIDES, GUIDES_HUB, guide_by_slug
 from .markets import MARKETS, MARKETS_HUB, market_by_slug
 from .pages import _equal_housing, _mark, esc
 from .reviews import aggregate_rating, proof_strip_html
+from .richtext import LinkBudget, plain_text
 from .schema import PERSON_ID, entity_graph
 
 COMPLIANCE_STREET = "110 Stewart Ave"
@@ -133,13 +134,16 @@ def _glance_html(page: dict, *, place_label: str) -> str:
     return f'<section class="geo-glance" aria-label="At a glance">{cells}</section>'
 
 
-def _table_html(table: dict | None) -> str:
+def _table_html(table: dict | None, budget: LinkBudget | None = None) -> str:
     if not table:
         return ""
     headers = "".join(f"<th>{esc(item)}</th>" for item in table["headers"])
     rows = []
     for row in table["rows"]:
-        cells = "".join(f"<td>{esc(cell)}</td>" for cell in row)
+        cells = "".join(
+            f"<td>{budget.render(cell) if budget is not None else esc(plain_text(cell))}</td>"
+            for cell in row
+        )
         rows.append(f"<tr>{cells}</tr>")
     return f"""<section class="geo-section">
     <h2>{esc(table["caption"])}</h2>
@@ -152,10 +156,13 @@ def _table_html(table: dict | None) -> str:
   </section>"""
 
 
-def _qa_html(sections: list[dict]) -> str:
+def _qa_html(sections: list[dict], budget: LinkBudget | None = None) -> str:
     blocks = []
     for section in sections:
-        paragraphs = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in section["body"])
+        paragraphs = "".join(
+            f"<p>{budget.render(paragraph) if budget is not None else esc(plain_text(paragraph))}</p>"
+            for paragraph in section["body"]
+        )
         blocks.append(
             f"""<section class="geo-section guide-qa">
     <h2>{esc(section["h2"])}</h2>
@@ -225,6 +232,7 @@ def _hub_cards(pages: list[dict], *, button_label) -> str:
 
 def page_guides_hub() -> str:
     crumbs = [("Home", f"{SITE}/"), ("Guides", f"{SITE}/guides")]
+    budget = LinkBudget(GUIDES_HUB["path"])
     body = f"""{_site_header(eyebrow="Guides", start_href="/start?source=guides")}
 <main class="wrap geo-wrap">
   <nav class="geo-crumbs" aria-label="Breadcrumb">
@@ -232,7 +240,7 @@ def page_guides_hub() -> str:
   </nav>
   <p class="eyebrow">{esc(GUIDES_HUB["eyebrow"])}</p>
   <h1>{esc(GUIDES_HUB["h1"])}</h1>
-  <p class="lede geo-lede">{esc(GUIDES_HUB["intro"])}</p>
+  <p class="lede geo-lede">{budget.render(GUIDES_HUB["intro"])}</p>
   {proof_strip_html()}
   <div class="geo-cta-actions">
     <a class="btn" href="/start?source=guides">Start with your home's value</a>
@@ -273,6 +281,7 @@ def page_guide(slug: str) -> str | None:
     guide = guide_by_slug(slug)
     if guide is None:
         return None
+    budget = LinkBudget(guide["path"])
     start_href = f"/start?source={guide['start_source']}"
     crumbs = [
         ("Home", f"{SITE}/"),
@@ -294,17 +303,17 @@ def page_guide(slug: str) -> str | None:
   <section class="geo-hero">
     <p class="eyebrow">{esc(guide["eyebrow"])}</p>
     <h1>{esc(guide["h1"])}</h1>
-    <p class="guide-answer">{esc(guide["answer"])}</p>
+    <p class="guide-answer">{budget.render(guide["answer"])}</p>
     <p class="goldchip">{esc(guide["kicker"])}</p>
     {_glance_html(guide, place_label="Guide focus")}
     {_hero_ctas(start_href)}
   </section>
-  {_qa_html(guide["sections"])}
-  {_table_html(guide.get("table"))}
+  {_qa_html(guide["sections"], budget)}
+  {_table_html(guide.get("table"), budget)}
   {_cta_band(start_href=start_href, heading="Talk through this guide with your address", copy=guide["cta_copy"])}
   <section class="geo-section">
     <h2>Questions this guide answers</h2>
-    <div class="geo-faq-list">{_faq_html(guide["faqs"])}</div>
+    <div class="geo-faq-list">{_faq_html(guide["faqs"], budget)}</div>
   </section>
   <section>
     <h2>Related guides and markets</h2>
@@ -336,6 +345,7 @@ def page_guide(slug: str) -> str | None:
 
 def page_markets_hub() -> str:
     crumbs = [("Home", f"{SITE}/"), ("Markets", f"{SITE}/markets")]
+    budget = LinkBudget(MARKETS_HUB["path"])
     neighborhood_cards = _hub_cards(
         list(PAGES.values()),
         button_label=lambda page: f"Read the {page['nav_label']} guide",
@@ -355,7 +365,7 @@ def page_markets_hub() -> str:
   </nav>
   <p class="eyebrow">{esc(MARKETS_HUB["eyebrow"])}</p>
   <h1>{esc(MARKETS_HUB["h1"])}</h1>
-  <p class="lede geo-lede">{esc(MARKETS_HUB["intro"])}</p>
+  <p class="lede geo-lede">{budget.render(MARKETS_HUB["intro"])}</p>
   {proof_strip_html()}
   <div class="geo-cta-actions">
     <a class="btn" href="/start?source=markets">Start with your home's value</a>
@@ -363,17 +373,17 @@ def page_markets_hub() -> str:
   </div>
   <section class="geo-section">
     <h2>Regional markets</h2>
-    <p class="geo-section-lead">Queens, Nassau County and Long Island, Northern New Jersey, South Florida, and Central Florida.</p>
+    <p class="geo-section-lead">{budget.render(MARKETS_HUB.get("regional_lead") or "Queens, Nassau County and Long Island, Northern New Jersey, South Florida, and Central Florida.")}</p>
     <div class="geo-hub-grid">{regional_cards}</div>
   </section>
   <section class="geo-section">
     <h2>Brooklyn neighborhood pages</h2>
-    <p class="geo-section-lead">Crown Heights and Prospect Lefferts Gardens, Borough Park and Midwood, Park Slope, Williamsburg and Greenpoint, Bedford-Stuyvesant, and East Flatbush and Flatbush.</p>
+    <p class="geo-section-lead">{budget.render(MARKETS_HUB.get("neighborhood_lead") or "Crown Heights and Prospect Lefferts Gardens, Borough Park and Midwood, Park Slope, Williamsburg and Greenpoint, Bedford-Stuyvesant, and East Flatbush and Flatbush.")}</p>
     <div class="geo-hub-grid">{neighborhood_cards}</div>
   </section>
   <section class="geo-section">
     <h2>Brooklyn loan-type pages</h2>
-    <p class="geo-section-lead">The four Brooklyn product hubs that sit with the neighborhood set.</p>
+    <p class="geo-section-lead">{budget.render(MARKETS_HUB.get("product_lead") or "The four Brooklyn product hubs that sit with the neighborhood set.")}</p>
     <div class="geo-hub-grid">{service_cards}</div>
   </section>
   {_cta_band(start_href="/start?source=markets", heading="See an estimate for your home", copy="HomeWorth starts with the address. Market pages stay here when you want the local housing and financing context first.")}
@@ -407,12 +417,13 @@ def page_market(slug: str) -> str | None:
     page = market_by_slug(slug)
     if page is None:
         return None
-    lead = esc(page["hero_lead"])
-    more_intro = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in page["intro"])
+    budget = LinkBudget(page["path"])
+    lead = budget.render(page["hero_lead"])
+    more_intro = "".join(f"<p>{budget.render(paragraph)}</p>" for paragraph in page["intro"])
     scenarios = "".join(
         f"""<article class="geo-scan-card">
   <h3>{esc(item["title"])}</h3>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"])}</p>
 </article>"""
         for item in page["scenarios"]
     )
@@ -420,7 +431,7 @@ def page_market(slug: str) -> str | None:
         f"""<li class="geo-scan-card">
   <span class="geo-step-num">{index}</span>
   <b>{esc(item["title"])}</b>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"])}</p>
 </li>"""
         for index, item in enumerate(page["how_steps"], start=1)
     )
@@ -453,12 +464,12 @@ def page_market(slug: str) -> str | None:
   </section>
   <section class="geo-section">
     <h2>{esc(page["how_heading"])}</h2>
-    <p class="geo-section-lead">{esc(page["how_intro"])}</p>
+    <p class="geo-section-lead">{budget.render(page["how_intro"])}</p>
     <ol class="geo-steps">{steps}</ol>
   </section>
   <section class="geo-section">
     <h2>Questions {esc(page["nav_label"])} owners ask</h2>
-    <div class="geo-faq-list">{_faq_html(page["faqs"])}</div>
+    <div class="geo-faq-list">{_faq_html(page["faqs"], budget)}</div>
   </section>
   <section>
     <h2>Related guides and markets</h2>

@@ -1,6 +1,8 @@
 """Answer-first HomeWorth Q&A guides. Static copy only; no valuation calls."""
 from __future__ import annotations
 
+from .richtext import a
+
 GUIDES_HUB = {
     "path": "/guides",
     "title": "Home Equity, HELOC & Mortgage Guides | HomeWorth",
@@ -11,11 +13,33 @@ GUIDES_HUB = {
     ),
     "h1": "Answer-first guides for home equity and mortgage questions",
     "eyebrow": "Guides · HomeWorth",
-    "intro": (
+    "intro": [
         "These guides open with a direct answer, then walk through the product, the "
         "usual documentation, and the questions owners ask before they start a HomeWorth "
-        "equity check. Programs, rates, and eligibility vary by borrower and property."
-    ),
+        "equity check. Start with a ",
+        a("self-employed HELOC in Brooklyn", "/guides/self-employed-heloc-brooklyn-ny"),
+        ", ",
+        a("DSCR rental property loans", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+        ", ",
+        a("bank-statement and Non-QM mortgages", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+        ", ",
+        a("HELOC vs. cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+        ", or an ",
+        a("investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+        " for a vacant or rented home. Brooklyn product hubs sit under ",
+        a("Brooklyn", "/brooklyn"),
+        ", including the ",
+        a("Brooklyn HELOC", "/brooklyn/heloc"),
+        ", ",
+        a("Brooklyn DSCR loans", "/brooklyn/dscr-loans"),
+        ", ",
+        a("self-employed mortgages", "/brooklyn/self-employed-mortgages"),
+        ", and ",
+        a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
+        " pages. Regional context is on the ",
+        a("markets", "/markets"),
+        " hub. Programs, rates, and eligibility vary by borrower and property.",
+    ],
 }
 
 GUIDES: dict[str, dict] = {
@@ -36,14 +60,16 @@ GUIDES: dict[str, dict] = {
         "h1": "How a self-employed HELOC works in Brooklyn and New York",
         "eyebrow": "Self-employed HELOC · Brooklyn & New York",
         "kicker": "Direct answer first, then the documentation and draw details",
-        "answer": (
+        "answer": [
             "A self-employed HELOC in Brooklyn and New York is typically a revolving second-lien "
             "line that can sit behind an existing first mortgage, so an owner may review equity "
             "without replacing a current first-lien rate. Where eligible, lines may go up to "
             "$750,000, some files may use an automated or virtual appraisal with no in-person "
             "appraisal visit, and some self-employed reviews may proceed without tax returns or "
-            "W-2s. Programs, rates, documentation, and eligibility vary by borrower and property."
-        ),
+            "W-2s. Local product context is on the ",
+            a("Brooklyn HELOC", "/brooklyn/heloc"),
+            " hub. Programs, rates, documentation, and eligibility vary by borrower and property.",
+        ],
         "glance": {
             "place": "Brooklyn and New York, with related NY files where licensed",
             "angle": "Self-employed HELOC that can leave the first mortgage in place",
@@ -71,11 +97,19 @@ GUIDES: dict[str, dict] = {
                 "h2": "Can a self-employed owner qualify without tax returns or W-2s?",
                 "body": [
                     (
-                        "Some HELOC programs allow alternative income documentation for "
-                        "self-employed borrowers, where eligible. That can include bank-statement "
-                        "reviews or another allowed document set instead of tax returns or W-2s. "
-                        "Alternative documentation changes how income is read. It does not remove "
-                        "credit, equity, occupancy, or property requirements."
+                        [
+                            "Some HELOC programs allow alternative income documentation for "
+                            "self-employed borrowers, where eligible. That can include ",
+                            a("bank-statement", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+                            " reviews or another allowed document set instead of tax returns or W-2s. "
+                            "Alternative documentation changes how income is read. It does not remove "
+                            "credit, equity, occupancy, or property requirements. Purchase and refinance "
+                            "files are on the ",
+                            a("self-employed mortgages", "/brooklyn/self-employed-mortgages"),
+                            " hub, including ",
+                            a("Borough Park", "/brooklyn/borough-park-self-employed-mortgage"),
+                            ".",
+                        ]
                     ),
                     (
                         "Whether a file can proceed without tax returns or W-2s depends on the "
@@ -123,9 +157,19 @@ GUIDES: dict[str, dict] = {
                         "refinance, which replaces the first mortgage and the first-lien rate."
                     ),
                     (
-                        "Owners comparing a line with a full refinance can use the HELOC versus "
-                        "cash-out refinance guide. Brooklyn neighborhood context is on the "
-                        "Crown Heights, Bedford-Stuyvesant, and Brooklyn HELOC pages."
+                        [
+                            "Owners comparing a line with a full refinance can use the ",
+                            a("HELOC versus cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                            " guide. Brooklyn neighborhood context is on the ",
+                            a("Crown Heights", "/brooklyn/crown-heights-heloc"),
+                            ", ",
+                            a("Bedford-Stuyvesant", "/brooklyn/bed-stuy-brownstone-heloc"),
+                            ", and Brooklyn HELOC pages. Related New York files include ",
+                            a("Queens", "/markets/queens-ny"),
+                            " and ",
+                            a("Nassau County", "/markets/nassau-county-long-island-ny"),
+                            ".",
+                        ]
                     ),
                 ],
             },
@@ -248,12 +292,16 @@ GUIDES: dict[str, dict] = {
         "eyebrow": "DSCR · NY, NJ & FL",
         "kicker": "Qualify mainly on the rent, not on personal tax-return income",
         "answer": (
-            "A DSCR rental property loan is an investment-property mortgage that qualifies "
-            "mainly on the property's rental cash flow rather than on the borrower's personal "
-            "tax returns. A typical debt-service coverage ratio divides monthly rent by the "
-            "monthly housing payment, and 1–4 unit rentals in New York, New Jersey, and Florida "
-            "are common scenarios when the occupancy and lease picture fit the program. "
-            "Programs, ratios, rates, and eligibility vary by borrower and property."
+            [
+                "A DSCR rental property loan is an investment-property mortgage that qualifies "
+                "mainly on the property's rental cash flow rather than on the borrower's personal "
+                "tax returns. A typical debt-service coverage ratio divides monthly rent by the "
+                "monthly housing payment, and 1–4 unit rentals in New York, New Jersey, and Florida "
+                "are common scenarios when the occupancy and lease picture fit the program. "
+                "Brooklyn files can also start on the ",
+                a("Brooklyn DSCR loans", "/brooklyn/dscr-loans"),
+                " hub. Programs, ratios, rates, and eligibility vary by borrower and property.",
+            ]
         ),
         "glance": {
             "place": "New York, New Jersey, and Florida investment properties where licensed",
@@ -302,11 +350,23 @@ GUIDES: dict[str, dict] = {
                         "different loan path."
                     ),
                     (
-                        "In New York, that can mean a Brooklyn 2–4 family or a Queens rental. "
-                        "In New Jersey, a Jersey City or Bergen County investment condo or "
-                        "house. In Florida, a Miami, Orlando, or Tampa Bay rental. Local "
-                        "market pages cover housing stock; this guide stays on the DSCR math "
-                        "and documentation."
+                        [
+                            "In New York, that can mean a Brooklyn 2–4 family, including ",
+                            a("Park Slope", "/brooklyn/park-slope-dscr-loans"),
+                            ", or a ",
+                            a("Queens", "/markets/queens-ny"),
+                            " rental. "
+                            "In New Jersey, a Jersey City or Bergen County investment condo or "
+                            "house in ",
+                            a("Northern New Jersey", "/markets/northern-new-jersey"),
+                            ". In Florida, a Miami rental in ",
+                            a("South Florida", "/markets/south-florida"),
+                            " or an Orlando or Tampa Bay rental in ",
+                            a("Central Florida", "/markets/central-florida"),
+                            ". Local "
+                            "market pages cover housing stock; this guide stays on the DSCR math "
+                            "and documentation.",
+                        ]
                     ),
                 ],
             },
@@ -370,9 +430,16 @@ GUIDES: dict[str, dict] = {
             {
                 "q": "Is a DSCR loan the same as an investment-property HELOC?",
                 "a": (
-                    "No. A DSCR loan is typically a first-lien investment mortgage qualified "
-                    "on rent. An investment-property HELOC is usually a second-lien line "
-                    "behind an existing mortgage. The two products answer different questions."
+                    [
+                        "No. A DSCR loan is typically a first-lien investment mortgage qualified "
+                        "on rent. An ",
+                        a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
+                        " is usually a second-lien line "
+                        "behind an existing mortgage. The two products answer different questions. "
+                        "Vacant or rented equity lines are covered in the ",
+                        a("investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                        " guide.",
+                    ]
                 ),
             },
         ],
@@ -418,12 +485,16 @@ GUIDES: dict[str, dict] = {
         "eyebrow": "Bank statement · Non-QM · NY, NJ & FL",
         "kicker": "Read deposits when tax returns understate cash flow",
         "answer": (
-            "Bank-statement and Non-QM mortgages are alternative-documentation loans for "
-            "self-employed borrowers whose tax returns do not show full cash flow. A typical "
-            "review uses 12 or 24 months of personal or business bank statements, then applies "
-            "an expense factor to business deposits to estimate qualifying income. Programs, "
-            "expense factors, rates, and eligibility vary by borrower and property in New York, "
-            "New Jersey, and Florida."
+            [
+                "Bank-statement and Non-QM mortgages are alternative-documentation loans for "
+                "self-employed borrowers whose tax returns do not show full cash flow. A typical "
+                "review uses 12 or 24 months of personal or business bank statements, then applies "
+                "an expense factor to business deposits to estimate qualifying income. Brooklyn "
+                "files can also start on the ",
+                a("self-employed mortgages", "/brooklyn/self-employed-mortgages"),
+                " hub. Programs, expense factors, rates, and eligibility vary by borrower and property in New York, "
+                "New Jersey, and Florida.",
+            ]
         ),
         "glance": {
             "place": "New York, New Jersey, and Florida where licensed",
@@ -485,10 +556,18 @@ GUIDES: dict[str, dict] = {
                         "occupancy, appraisal, and property rules still apply."
                     ),
                     (
-                        "Borough Park and Midwood owners, Queens business owners, Nassau "
-                        "County households, and self-employed buyers in New Jersey or Florida "
-                        "may ask about this path when tax returns understate cash flow. Local "
-                        "pages cover the housing; this guide covers the documentation."
+                        [
+                            a("Borough Park", "/brooklyn/borough-park-self-employed-mortgage"),
+                            " and Midwood owners, ",
+                            a("Queens", "/markets/queens-ny"),
+                            " business owners, ",
+                            a("Nassau County", "/markets/nassau-county-long-island-ny"),
+                            " households, and self-employed buyers in ",
+                            a("Northern New Jersey", "/markets/northern-new-jersey"),
+                            " or Florida "
+                            "may ask about this path when tax returns understate cash flow. Local "
+                            "pages cover the housing; this guide covers the documentation.",
+                        ]
                     ),
                 ],
             },
@@ -542,10 +621,14 @@ GUIDES: dict[str, dict] = {
             {
                 "q": "Is a bank-statement mortgage the same as a self-employed HELOC?",
                 "a": (
-                    "No. A bank-statement mortgage is usually a first-lien purchase or "
-                    "refinance loan. A self-employed HELOC is typically a second-lien line "
-                    "that can leave an existing first mortgage in place. Documentation can "
-                    "overlap; the lien position does not."
+                    [
+                        "No. A bank-statement mortgage is usually a first-lien purchase or "
+                        "refinance loan. A ",
+                        a("self-employed HELOC", "/guides/self-employed-heloc-brooklyn-ny"),
+                        " is typically a second-lien line "
+                        "that can leave an existing first mortgage in place. Documentation can "
+                        "overlap; the lien position does not.",
+                    ]
                 ),
             },
         ],
@@ -590,12 +673,16 @@ GUIDES: dict[str, dict] = {
         "eyebrow": "HELOC vs. cash-out · Brooklyn",
         "kicker": "Second-lien line versus replacing the first mortgage",
         "answer": (
-            "A HELOC is typically a revolving second lien that can leave an existing first "
-            "mortgage and its rate in place, while a cash-out refinance replaces the first "
-            "mortgage with a new loan and a new rate. Brooklyn owners who already hold a low "
-            "first-lien rate often compare the two because the cash need, the payment, and "
-            "the rate they would give up are different questions. Programs, rates, and "
-            "eligibility vary by borrower and property."
+            [
+                "A ",
+                a("Brooklyn HELOC", "/brooklyn/heloc"),
+                " is typically a revolving second lien that can leave an existing first "
+                "mortgage and its rate in place, while a cash-out refinance replaces the first "
+                "mortgage with a new loan and a new rate. Brooklyn owners who already hold a low "
+                "first-lien rate often compare the two because the cash need, the payment, and "
+                "the rate they would give up are different questions. Programs, rates, and "
+                "eligibility vary by borrower and property.",
+            ]
         ),
         "glance": {
             "place": "Brooklyn owners, with related New York files where licensed",
@@ -658,9 +745,16 @@ GUIDES: dict[str, dict] = {
                         "automatically better or worse."
                     ),
                     (
-                        "Bedford-Stuyvesant owners comparing the two products can also read "
-                        "the Bed-Stuy brownstone guide. Crown Heights and Brooklyn HELOC "
-                        "pages stay focused on leaving the first mortgage in place."
+                        [
+                            a("Bedford-Stuyvesant", "/brooklyn/bed-stuy-brownstone-heloc"),
+                            " owners comparing the two products can also read "
+                            "the Bed-Stuy brownstone guide. ",
+                            a("Crown Heights", "/brooklyn/crown-heights-heloc"),
+                            " and Brooklyn HELOC "
+                            "pages stay focused on leaving the first mortgage in place. Related ",
+                            a("Queens", "/markets/queens-ny"),
+                            " owners often ask the same keep-or-replace question.",
+                        ]
                     ),
                 ],
             },
@@ -715,10 +809,18 @@ GUIDES: dict[str, dict] = {
             {
                 "q": "Do HELOC versus cash-out comparisons change for investment property?",
                 "a": (
-                    "Yes. Occupancy, reserves, and program rules can differ on a rental. "
-                    "An investment-property HELOC and a DSCR cash-out or purchase loan are "
-                    "separate reviews. See the investment-property HELOC guide for rented "
-                    "or vacant homes."
+                    [
+                        "Yes. Occupancy, reserves, and program rules can differ on a rental. "
+                        "An ",
+                        a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
+                        " and a ",
+                        a("DSCR", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                        " cash-out or purchase loan are "
+                        "separate reviews. See the ",
+                        a("investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                        " guide for rented "
+                        "or vacant homes.",
+                    ]
                 ),
             },
         ],
@@ -762,11 +864,16 @@ GUIDES: dict[str, dict] = {
         "eyebrow": "Investment property HELOC",
         "kicker": "Rented, vacant, and investor-held 1–4 family equity",
         "answer": (
-            "An investment-property HELOC is a home equity line reviewed on a non-owner-occupied "
-            "house, condo, or 1–4 family building, including homes that are rented or vacant. "
-            "Where eligible, the line can sit behind an existing investor first mortgage so "
-            "equity is accessed without automatically replacing that first loan. Occupancy, "
-            "lease status, reserves, valuation, and eligibility vary by borrower and property."
+            [
+                "An investment-property HELOC is a home equity line reviewed on a non-owner-occupied "
+                "house, condo, or 1–4 family building, including homes that are rented or vacant. "
+                "Where eligible, the line can sit behind an existing investor first mortgage so "
+                "equity is accessed without automatically replacing that first loan. Brooklyn and NYC "
+                "files can also start on the ",
+                a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
+                " hub. Occupancy, "
+                "lease status, reserves, valuation, and eligibility vary by borrower and property.",
+            ]
         ),
         "glance": {
             "place": "Investment properties in NY, NJ, and FL where licensed",
@@ -802,12 +909,16 @@ GUIDES: dict[str, dict] = {
                 "h2": "How is an investment HELOC different from a DSCR loan?",
                 "body": [
                     (
-                        "A DSCR loan is typically a first-lien investment mortgage qualified "
-                        "mainly on rent. An investment HELOC is usually a second lien behind "
-                        "a first mortgage that is already in place. Investors who want cash "
-                        "without replacing the first loan look at the HELOC. Investors who "
-                        "are buying or replacing the first mortgage look at DSCR or another "
-                        "investor first-lien product."
+                        [
+                            "A ",
+                            a("DSCR rental property loan", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                            " is typically a first-lien investment mortgage qualified "
+                            "mainly on rent. An investment HELOC is usually a second lien behind "
+                            "a first mortgage that is already in place. Investors who want cash "
+                            "without replacing the first loan look at the HELOC. Investors who "
+                            "are buying or replacing the first mortgage look at DSCR or another "
+                            "investor first-lien product.",
+                        ]
                     ),
                 ],
             },
@@ -815,11 +926,20 @@ GUIDES: dict[str, dict] = {
                 "h2": "Which markets commonly raise this question?",
                 "body": [
                     (
-                        "Williamsburg and other Brooklyn investors, Queens 1–4 family owners, "
-                        "Northern New Jersey condo and house investors, and Florida owners "
-                        "holding a rental or a vacant second home all ask how to reach equity. "
-                        "South Florida and Central Florida pages cover local housing. This "
-                        "guide stays on occupancy, vacancy, and lien position."
+                        [
+                            a("Williamsburg", "/brooklyn/williamsburg-investment-property-heloc"),
+                            " and other Brooklyn investors, ",
+                            a("Queens", "/markets/queens-ny"),
+                            " 1–4 family owners, ",
+                            a("Northern New Jersey", "/markets/northern-new-jersey"),
+                            " condo and house investors, and Florida owners "
+                            "holding a rental or a vacant second home all ask how to reach equity. ",
+                            a("South Florida", "/markets/south-florida"),
+                            " and ",
+                            a("Central Florida", "/markets/central-florida"),
+                            " pages cover local housing. This "
+                            "guide stays on occupancy, vacancy, and lien position.",
+                        ]
                     ),
                 ],
             },

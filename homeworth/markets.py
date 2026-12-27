@@ -1,6 +1,8 @@
 """Regional HomeWorth market pages beyond the Brooklyn neighborhood set."""
 from __future__ import annotations
 
+from .richtext import a
+
 MARKETS_HUB = {
     "path": "/markets",
     "title": "Home Equity Markets: Brooklyn, NY, NJ & FL | HomeWorth",
@@ -10,12 +12,49 @@ MARKETS_HUB = {
     ),
     "h1": "Home equity and mortgage markets HomeWorth covers",
     "eyebrow": "Markets · HomeWorth",
-    "intro": (
-        "Start with a Brooklyn neighborhood or loan-type page, or open a regional guide for "
-        "Queens, Nassau County and Long Island, Northern New Jersey, South Florida, or "
-        "Central Florida. Each page is written for that market's housing and financing "
-        "questions. Programs, rates, and eligibility vary by borrower and property."
-    ),
+    "intro": [
+        "Start with a ",
+        a("Brooklyn", "/brooklyn"),
+        " neighborhood or loan-type page, or open a regional guide for ",
+        a("Queens", "/markets/queens-ny"),
+        ", ",
+        a("Nassau County and Long Island", "/markets/nassau-county-long-island-ny"),
+        ", ",
+        a("Northern New Jersey", "/markets/northern-new-jersey"),
+        ", ",
+        a("South Florida", "/markets/south-florida"),
+        ", or ",
+        a("Central Florida", "/markets/central-florida"),
+        ". Each page is written for that market's housing and financing "
+        "questions. Product explainers are in the ",
+        a("guides", "/guides"),
+        ". Programs, rates, and eligibility vary by borrower and property.",
+    ],
+    "neighborhood_lead": [
+        a("Crown Heights", "/brooklyn/crown-heights-heloc"),
+        " and Prospect Lefferts Gardens, ",
+        a("Borough Park", "/brooklyn/borough-park-self-employed-mortgage"),
+        " and Midwood, ",
+        a("Park Slope", "/brooklyn/park-slope-dscr-loans"),
+        ", ",
+        a("Williamsburg", "/brooklyn/williamsburg-investment-property-heloc"),
+        " and Greenpoint, ",
+        a("Bed-Stuy", "/brooklyn/bed-stuy-brownstone-heloc"),
+        ", and ",
+        a("East Flatbush", "/brooklyn/east-flatbush-home-equity"),
+        " and Flatbush.",
+    ],
+    "product_lead": [
+        "The four Brooklyn product hubs that sit with the neighborhood set: a ",
+        a("Brooklyn HELOC", "/brooklyn/heloc"),
+        ", ",
+        a("Brooklyn DSCR loans", "/brooklyn/dscr-loans"),
+        ", ",
+        a("self-employed mortgages", "/brooklyn/self-employed-mortgages"),
+        ", and an ",
+        a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
+        ".",
+    ],
 }
 
 MARKETS: dict[str, dict] = {
@@ -55,12 +94,26 @@ MARKETS: dict[str, dict] = {
                 "the occupancy, and any co-op or condo rules."
             ),
             (
-                "Many Queens owners already hold a first mortgage they want to keep. A "
-                "second-lien HELOC can be reviewed for that goal where combined loan-to-value "
-                "and program rules allow it. Investors holding a rented two-family may look "
-                "at a DSCR first mortgage or an investment-property HELOC instead. "
-                "Self-employed owners whose deposits do not match a W-2 may ask about "
-                "bank-statement documentation."
+                [
+                    "Many Queens owners already hold a first mortgage they want to keep. A "
+                    "second-lien ",
+                    a("HELOC", "/brooklyn/heloc"),
+                    " can be reviewed for that goal where combined loan-to-value "
+                    "and program rules allow it. Investors holding a rented two-family may look "
+                    "at a ",
+                    a("DSCR rental loan", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                    " or an ",
+                    a("investment-property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    " instead. ",
+                    a("Self-employed", "/guides/self-employed-heloc-brooklyn-ny"),
+                    " owners whose deposits do not match a W-2 may ask about ",
+                    a("bank-statement", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+                    " documentation. Nearby ",
+                    a("Brooklyn", "/brooklyn"),
+                    " and ",
+                    a("Nassau County", "/markets/nassau-county-long-island-ny"),
+                    " pages cover adjacent markets.",
+                ]
             ),
         ],
         "scenarios_heading": "Queens situations that change the financing review",
@@ -84,9 +137,13 @@ MARKETS: dict[str, dict] = {
             {
                 "title": "Bayside one-family house used as a primary residence",
                 "body": (
-                    "A detached or attached house in Bayside is closer to suburban collateral. "
-                    "Owners often compare a HELOC that leaves the first mortgage in place "
-                    "with a cash-out refinance that would replace the first-lien rate."
+                    [
+                        "A detached or attached house in Bayside is closer to suburban collateral. "
+                        "Owners often compare a HELOC that leaves the first mortgage in place "
+                        "with a ",
+                        a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                        " that would replace the first-lien rate.",
+                    ]
                 ),
             },
         ],
@@ -208,11 +265,17 @@ MARKETS: dict[str, dict] = {
         },
         "intro": [
             (
-                "Long Island owners often have a long-held first mortgage, a one-family "
-                "house, and equity built through paydown and appreciation. The common "
-                "question is whether to open a HELOC behind that loan or to replace the "
-                "first mortgage with a cash-out refinance. Rate, remaining term, and the "
-                "cash need decide which structure is worth reviewing."
+                [
+                    "Long Island owners often have a long-held first mortgage, a one-family "
+                    "house, and equity built through paydown and appreciation. The common "
+                    "question is whether to open a ",
+                    a("HELOC", "/brooklyn/heloc"),
+                    " behind that loan or to replace the "
+                    "first mortgage with a ",
+                    a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                    ". Rate, remaining term, and the "
+                    "cash need decide which structure is worth reviewing.",
+                ]
             ),
             (
                 "Hicksville is also the licensed office location for Meadowbrook Financial "
@@ -235,17 +298,34 @@ MARKETS: dict[str, dict] = {
             {
                 "title": "Great Neck or Five Towns self-employed owner",
                 "body": (
-                    "Tax returns may understate cash flow. A bank-statement or other "
-                    "Non-QM review, or a self-employed HELOC, may be discussed where the "
-                    "program accepts that documentation."
+                    [
+                        "Tax returns may understate cash flow. A ",
+                        a("bank-statement", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+                        " or other "
+                        "Non-QM review, or a ",
+                        a("self-employed HELOC", "/guides/self-employed-heloc-brooklyn-ny"),
+                        ", may be discussed where the "
+                        "program accepts that documentation. Brooklyn documentation context is on the ",
+                        a("self-employed mortgages", "/brooklyn/self-employed-mortgages"),
+                        " hub.",
+                    ]
                 ),
             },
             {
                 "title": "Long Island investment or two-family house",
                 "body": (
-                    "A rented or vacant investment house is underwritten differently from "
-                    "a primary residence. DSCR first-lien loans and investment-property "
-                    "HELOCs are separate products."
+                    [
+                        "A rented or vacant investment house is underwritten differently from "
+                        "a primary residence. ",
+                        a("DSCR", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                        " first-lien loans and ",
+                        a("investment-property HELOCs", "/guides/investment-property-heloc-vacant-or-rented"),
+                        " are separate products. Nearby ",
+                        a("Queens", "/markets/queens-ny"),
+                        " and ",
+                        a("Brooklyn", "/brooklyn"),
+                        " pages cover city rental stock.",
+                    ]
                 ),
             },
         ],
@@ -372,11 +452,22 @@ MARKETS: dict[str, dict] = {
                 "DSCR loan on a Jersey City condo."
             ),
             (
-                "New Jersey licensing, condo documents, flood or insurance facts, and "
-                "occupancy all sit on the file. Owners who want to keep a first-mortgage "
-                "rate look at a second-lien HELOC where the building allows junior liens. "
-                "Investors qualifying on rent look at DSCR. Self-employed buyers look at "
-                "bank-statement or other Non-QM documentation."
+                [
+                    "New Jersey licensing, condo documents, flood or insurance facts, and "
+                    "occupancy all sit on the file. Owners who want to keep a first-mortgage "
+                    "rate look at a second-lien ",
+                    a("HELOC", "/brooklyn/heloc"),
+                    " where the building allows junior liens. "
+                    "Investors qualifying on rent look at ",
+                    a("DSCR rental property loans", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                    ". Self-employed buyers look at ",
+                    a("bank-statement", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+                    " or other Non-QM documentation. Nearby ",
+                    a("Queens", "/markets/queens-ny"),
+                    " and ",
+                    a("Brooklyn", "/brooklyn"),
+                    " pages cover the New York side of the same questions.",
+                ]
             ),
         ],
         "scenarios_heading": "Northern New Jersey situations that change the product",
@@ -400,9 +491,13 @@ MARKETS: dict[str, dict] = {
             {
                 "title": "Union County suburban primary residence",
                 "body": (
-                    "A one-family house with a first mortgage the owner wants to keep is "
-                    "often a HELOC versus cash-out comparison, similar to other suburban "
-                    "Northeast files."
+                    [
+                        "A one-family house with a first mortgage the owner wants to keep is "
+                        "often a ",
+                        a("HELOC versus cash-out", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                        " comparison, similar to other suburban "
+                        "Northeast files.",
+                    ]
                 ),
             },
         ],
@@ -415,7 +510,11 @@ MARKETS: dict[str, dict] = {
             },
             {
                 "title": "State occupancy and rent",
-                "body": "Primary, rented, or vacant. DSCR and investment HELOC reviews need the lease picture.",
+                "body": [
+                    "Primary, rented, or vacant. DSCR and ",
+                    a("investment HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    " reviews need the lease picture.",
+                ],
             },
             {
                 "title": "Match income method",
@@ -529,11 +628,19 @@ MARKETS: dict[str, dict] = {
                 "available on a given building."
             ),
             (
-                "Some owners live in the unit. Others hold it as a rental, a seasonal "
-                "home, or a vacant investment. Occupancy has to be stated plainly. A "
-                "primary-residence HELOC, an investment-property HELOC, and a DSCR first "
-                "mortgage are three different reviews. Florida licensing and program rules "
-                "also apply."
+                [
+                    "Some owners live in the unit. Others hold it as a rental, a seasonal "
+                    "home, or a vacant investment. Occupancy has to be stated plainly. A "
+                    "primary-residence HELOC, an ",
+                    a("investment-property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    ", and a ",
+                    a("DSCR", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                    " first "
+                    "mortgage are three different reviews. Florida licensing and program rules "
+                    "also apply. ",
+                    a("Central Florida", "/markets/central-florida"),
+                    " covers Orlando and Tampa Bay housing.",
+                ]
             ),
         ],
         "scenarios_heading": "South Florida files that need a local reading",
@@ -549,17 +656,25 @@ MARKETS: dict[str, dict] = {
             {
                 "title": "Aventura condo or nearby house held as a rental",
                 "body": (
-                    "Investor occupancy may point to a DSCR first mortgage or an "
-                    "investment-property HELOC, depending on whether a first loan is "
-                    "already in place."
+                    [
+                        "Investor occupancy may point to a DSCR first mortgage or an "
+                        "investment-property HELOC, depending on whether a first loan is "
+                        "already in place. Brooklyn investor context is on the ",
+                        a("investment-property HELOC hub", "/brooklyn/investment-property-heloc"),
+                        ".",
+                    ]
                 ),
             },
             {
                 "title": "Hollywood or Boca Raton house or townhouse",
                 "body": (
-                    "A primary residence with equity may compare a HELOC that leaves the "
-                    "first mortgage in place with a cash-out refinance. Insurance and "
-                    "property type still matter."
+                    [
+                        "A primary residence with equity may compare a HELOC that leaves the "
+                        "first mortgage in place with a ",
+                        a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                        ". Insurance and "
+                        "property type still matter.",
+                    ]
                 ),
             },
         ],
@@ -685,10 +800,22 @@ MARKETS: dict[str, dict] = {
                 "differently, or not accept it."
             ),
             (
-                "Owners who live in the house may compare a HELOC with a cash-out "
-                "refinance. Investors who already have a first mortgage may look at an "
-                "investment-property HELOC. Investors buying or replacing a first loan may "
-                "look at DSCR. Vacant homes, HOA rules, and insurance still sit on the file."
+                [
+                    "Owners who live in the house may compare a HELOC with a ",
+                    a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                    ". Investors who already have a first mortgage may look at an ",
+                    a("investment-property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    ". Investors buying or replacing a first loan may "
+                    "look at ",
+                    a("DSCR rental property loans", "/guides/dscr-rental-property-loans-ny-nj-fl"),
+                    ". Vacant homes, HOA rules, and insurance still sit on the file. ",
+                    a("South Florida", "/markets/south-florida"),
+                    " covers coastal condo files. Self-employed owners can also review ",
+                    a("bank-statement and Non-QM", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+                    " documentation. Brooklyn product context, including the ",
+                    a("investment-property HELOC hub", "/brooklyn/investment-property-heloc"),
+                    ", stays available for comparison.",
+                ]
             ),
         ],
         "scenarios_heading": "Central Florida situations that change the review",

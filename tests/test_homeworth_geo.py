@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import server  # noqa: E402
 from homeworth.geo import HUB, PAGES, SAME_AS, SERVICE_HUBS, SITE, sitemap_paths  # noqa: E402
+from homeworth.richtext import plain_text  # noqa: E402
 
 BANNED = (
     "stress-free",
@@ -191,7 +192,7 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertLessEqual(len(page["faqs"]), 5)
             for faq in page["faqs"]:
                 self.assertIn(html_lib.escape(faq["q"]), html)
-                self.assertIn(html_lib.escape(faq["a"]), html)
+                self.assertIn(plain_text(faq["a"]), html_lib.unescape(re.sub(r"<[^>]+>", "", html)))
                 self.assertNotIn(faq["q"], faq_questions)
                 faq_questions.add(faq["q"])
             for phrase in BANNED:
@@ -218,7 +219,7 @@ class BrooklynGeoTests(unittest.TestCase):
                 (entity["name"], entity["acceptedAnswer"]["text"])
                 for entity in faq_schema["mainEntity"]
             ]
-            self.assertEqual(schema_pairs, [(faq["q"], faq["a"]) for faq in page["faqs"]])
+            self.assertEqual(schema_pairs, [(faq["q"], plain_text(faq["a"])) for faq in page["faqs"]])
             visible = _visible_faq_pairs(html)
             self.assertEqual(len(visible), len(page["faqs"]))
             lender = next(
@@ -241,7 +242,7 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertLessEqual(len(page["illustrative_scenarios"]), 3)
             for example in page["illustrative_scenarios"]:
                 self.assertIn(html_lib.escape(example["title"]), html)
-                self.assertIn("Illustrative example", example["body"])
+                self.assertIn("Illustrative example", plain_text(example["body"]))
             for hub_slug in page["service_hubs"]:
                 self.assertIn(SERVICE_HUBS[hub_slug]["path"], html)
 
@@ -305,7 +306,7 @@ class BrooklynGeoTests(unittest.TestCase):
                         f"{other_slug} reused signature phrase {phrase!r} from {slug}",
                     )
 
-        intros = [PAGES[slug]["intro"][0] for slug in PAGES]
+        intros = [plain_text(PAGES[slug]["intro"][0]) for slug in PAGES]
         self.assertEqual(len(set(intros)), 6)
         how_heads = [PAGES[slug]["how_heading"] for slug in PAGES]
         self.assertEqual(len(set(how_heads)), 6)
@@ -378,7 +379,7 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertLessEqual(len(hub["faqs"]), 5)
             for faq in hub["faqs"]:
                 self.assertIn(html_lib.escape(faq["q"]), html)
-                self.assertIn(html_lib.escape(faq["a"]), html)
+                self.assertIn(plain_text(faq["a"]), html_lib.unescape(re.sub(r"<[^>]+>", "", html)))
                 self.assertNotIn(faq["q"], faq_questions)
                 faq_questions.add(faq["q"])
             for phrase in BANNED:
@@ -404,7 +405,7 @@ class BrooklynGeoTests(unittest.TestCase):
                 (entity["name"], entity["acceptedAnswer"]["text"])
                 for entity in faq_schema["mainEntity"]
             ]
-            self.assertEqual(schema_pairs, [(faq["q"], faq["a"]) for faq in hub["faqs"]])
+            self.assertEqual(schema_pairs, [(faq["q"], plain_text(faq["a"])) for faq in hub["faqs"]])
             visible = _visible_faq_pairs(html)
             self.assertEqual(len(visible), len(hub["faqs"]))
             lender = next(

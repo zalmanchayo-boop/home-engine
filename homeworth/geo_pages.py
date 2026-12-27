@@ -18,6 +18,7 @@ from .geo import (
     sitemap_paths,
 )
 from .pages import _equal_housing, _mark, esc
+from .richtext import LinkBudget, plain_text
 from .schema import (
     describedby_link,
     entity_graph,
@@ -87,7 +88,7 @@ def _faq_schema(faqs: list[dict]) -> dict:
             {
                 "@type": "Question",
                 "name": item["q"],
-                "acceptedAnswer": {"@type": "Answer", "text": item["a"]},
+                "acceptedAnswer": {"@type": "Answer", "text": plain_text(item["a"])},
             }
             for item in faqs
         ],
@@ -195,13 +196,14 @@ def _cta_band(*, start_href: str, heading: str, copy: str) -> str:
 </section>"""
 
 
-def _faq_html(faqs: list[dict]) -> str:
+def _faq_html(faqs: list[dict], budget: LinkBudget | None = None) -> str:
     items = []
     for item in faqs:
+        answer = budget.render(item["a"]) if budget is not None else esc(plain_text(item["a"]))
         items.append(
             f"""<details class="geo-faq">
   <summary>{esc(item["q"])}</summary>
-  <p>{esc(item["a"])}</p>
+  <p>{answer}</p>
 </details>"""
         )
     return "\n".join(items)
@@ -263,7 +265,7 @@ def _hub_cards(pages: list[dict], *, button_label) -> str:
     return "".join(cards)
 
 
-def _illustrative_html(page: dict) -> str:
+def _illustrative_html(page: dict, budget: LinkBudget | None = None) -> str:
     items = page.get("illustrative_scenarios") or []
     if not items:
         return ""
@@ -271,7 +273,7 @@ def _illustrative_html(page: dict) -> str:
         f"""<article class="geo-scan-card geo-example-card">
   <p class="geo-example-label">Illustrative example</p>
   <h3>{esc(item["title"])}</h3>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"]) if budget is not None else esc(plain_text(item["body"]))}</p>
 </article>"""
         for item in items
     )
@@ -284,6 +286,7 @@ def _illustrative_html(page: dict) -> str:
 
 def page_brooklyn_hub() -> str:
     crumbs = [("Home", f"{SITE}/"), ("Brooklyn", f"{SITE}/brooklyn")]
+    budget = LinkBudget(HUB["path"])
     body = f"""{_geo_header(eyebrow="Brooklyn", start_href="/start?source=geo-brooklyn")}
 <main class="wrap geo-wrap">
   <nav class="geo-crumbs" aria-label="Breadcrumb">
@@ -291,7 +294,7 @@ def page_brooklyn_hub() -> str:
   </nav>
   <p class="eyebrow">{esc(HUB["eyebrow"])}</p>
   <h1>{esc(HUB["h1"])}</h1>
-  <p class="lede geo-lede">{esc(HUB["intro"])}</p>
+  <p class="lede geo-lede">{budget.render(HUB["intro"])}</p>
   <p>{esc(HUB["office_note"])}</p>
   <div class="geo-cta-actions">
     <a class="btn" href="/start?source=geo-brooklyn">Start with your home's value</a>
@@ -299,14 +302,14 @@ def page_brooklyn_hub() -> str:
   </div>
   <section class="geo-section">
     <h2>Brooklyn loan-type hubs</h2>
-    <p class="geo-section-lead">Start with the product question: a HELOC, a DSCR rental loan, a self-employed or bank-statement mortgage, or an investment-property HELOC.</p>
+    <p class="geo-section-lead">{budget.render(HUB.get("product_lead") or "Start with the product question: a HELOC, a DSCR rental loan, a self-employed or bank-statement mortgage, or an investment-property HELOC.")}</p>
     <div class="geo-hub-grid">
       {_hub_cards(list(SERVICE_HUBS.values()), button_label=lambda page: f"Read the {page['nav_label']} hub")}
     </div>
   </section>
   <section class="geo-section">
     <h2>Brooklyn neighborhood guides</h2>
-    <p class="geo-section-lead">Then open the neighborhood cluster that matches the house, ZIP codes, and local housing stock.</p>
+    <p class="geo-section-lead">{budget.render(HUB.get("neighborhood_lead") or "Then open the neighborhood cluster that matches the house, ZIP codes, and local housing stock.")}</p>
     <div class="geo-hub-grid">
       {_hub_cards(list(PAGES.values()), button_label=lambda page: f"Read the {page['nav_label']} guide")}
     </div>
@@ -341,12 +344,13 @@ def page_geo_neighborhood(slug: str) -> str | None:
     page = page_by_slug(slug)
     if page is None:
         return None
-    lead = esc(page["hero_lead"])
-    more_intro = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in page["intro"])
+    budget = LinkBudget(page["path"])
+    lead = budget.render(page["hero_lead"])
+    more_intro = "".join(f"<p>{budget.render(paragraph)}</p>" for paragraph in page["intro"])
     scenarios = "".join(
         f"""<article class="geo-scan-card">
   <h3>{esc(item["title"])}</h3>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"])}</p>
 </article>"""
         for item in page["scenarios"]
     )
@@ -354,7 +358,7 @@ def page_geo_neighborhood(slug: str) -> str | None:
         f"""<li class="geo-scan-card">
   <span class="geo-step-num">{index}</span>
   <b>{esc(item["title"])}</b>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"])}</p>
 </li>"""
         for index, item in enumerate(page["how_steps"], start=1)
     )
@@ -383,19 +387,19 @@ def page_geo_neighborhood(slug: str) -> str | None:
     <h2>{esc(page["scenarios_heading"])}</h2>
     <div class="geo-scan-grid">{scenarios}</div>
   </section>
-  {_illustrative_html(page)}
+  {_illustrative_html(page, budget)}
   <section class="geo-section">
     <h2>{esc(page["how_heading"])}</h2>
-    <p class="geo-section-lead">{esc(page["how_intro"])}</p>
+    <p class="geo-section-lead">{budget.render(page["how_intro"])}</p>
     <ol class="geo-steps">{steps}</ol>
   </section>
   <section class="module geo-compare">
     <h2>{esc(page["compare_heading"])}</h2>
-    <p>{esc(page["compare_body"])}</p>
+    <p>{budget.render(page["compare_body"])}</p>
   </section>
   <section class="geo-section">
     <h2>Questions {esc(page["nav_label"])} owners ask</h2>
-    <div class="geo-faq-list">{_faq_html(page["faqs"])}</div>
+    <div class="geo-faq-list">{_faq_html(page["faqs"], budget)}</div>
   </section>
   <section>
     <h2>Related Brooklyn guides</h2>
@@ -427,12 +431,13 @@ def page_service_hub(slug: str) -> str | None:
     page = service_by_slug(slug)
     if page is None:
         return None
-    lead = esc(page["hero_lead"])
-    more_intro = "".join(f"<p>{esc(paragraph)}</p>" for paragraph in page["intro"])
+    budget = LinkBudget(page["path"])
+    lead = budget.render(page["hero_lead"])
+    more_intro = "".join(f"<p>{budget.render(paragraph)}</p>" for paragraph in page["intro"])
     scenarios = "".join(
         f"""<article class="geo-scan-card">
   <h3>{esc(item["title"])}</h3>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"])}</p>
 </article>"""
         for item in page["scenarios"]
     )
@@ -440,7 +445,7 @@ def page_service_hub(slug: str) -> str | None:
         f"""<li class="geo-scan-card">
   <span class="geo-step-num">{index}</span>
   <b>{esc(item["title"])}</b>
-  <p>{esc(item["body"])}</p>
+  <p>{budget.render(item["body"])}</p>
 </li>"""
         for index, item in enumerate(page["how_steps"], start=1)
     )
@@ -471,16 +476,16 @@ def page_service_hub(slug: str) -> str | None:
   </section>
   <section class="geo-section">
     <h2>{esc(page["how_heading"])}</h2>
-    <p class="geo-section-lead">{esc(page["how_intro"])}</p>
+    <p class="geo-section-lead">{budget.render(page["how_intro"])}</p>
     <ol class="geo-steps">{steps}</ol>
   </section>
   <section class="module geo-compare">
     <h2>{esc(page["compare_heading"])}</h2>
-    <p>{esc(page["compare_body"])}</p>
+    <p>{budget.render(page["compare_body"])}</p>
   </section>
   <section class="geo-section">
     <h2>Questions about {esc(page["nav_label"])}</h2>
-    <div class="geo-faq-list">{_faq_html(page["faqs"])}</div>
+    <div class="geo-faq-list">{_faq_html(page["faqs"], budget)}</div>
   </section>
   <section>
     <h2>Related Brooklyn neighborhood guides</h2>

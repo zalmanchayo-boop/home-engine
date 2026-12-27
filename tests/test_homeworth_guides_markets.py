@@ -22,6 +22,7 @@ import server  # noqa: E402
 from homeworth.geo import PAGES, SERVICE_HUBS, SITE, sitemap_paths  # noqa: E402
 from homeworth.guides import GUIDES, GUIDES_HUB  # noqa: E402
 from homeworth.markets import MARKETS, MARKETS_HUB  # noqa: E402
+from homeworth.richtext import plain_text  # noqa: E402
 
 BANNED = (
     "stress-free",
@@ -120,7 +121,7 @@ class GuidesAndMarketsTests(unittest.TestCase):
             answer_at = html.find('class="guide-answer"')
             self.assertGreater(h1_at, -1)
             self.assertGreater(answer_at, h1_at)
-            self.assertIn(html_lib.escape(guide["answer"]), html)
+            self.assertIn(plain_text(guide["answer"]), html_lib.unescape(re.sub(r"<[^>]+>", "", html)))
             self.assertIn("/start?source=", html)
             self.assertIn('href="/start', html)
             self.assertGreaterEqual(html.count("<h2>"), 5)
@@ -131,7 +132,7 @@ class GuidesAndMarketsTests(unittest.TestCase):
                 self.assertIn(f"<h2>{html_lib.escape(section['h2'])}</h2>", html)
             for faq in guide["faqs"]:
                 self.assertIn(html_lib.escape(faq["q"]), html)
-                self.assertIn(html_lib.escape(faq["a"]), html)
+                self.assertIn(plain_text(faq["a"]), html_lib.unescape(re.sub(r"<[^>]+>", "", html)))
             for related in guide["related_markets"]:
                 self.assertIn(related, html)
             self._assert_compliance(html)
@@ -152,7 +153,7 @@ class GuidesAndMarketsTests(unittest.TestCase):
                 (entity["name"], entity["acceptedAnswer"]["text"])
                 for entity in faq_schema["mainEntity"]
             ]
-            self.assertEqual(schema_pairs, [(faq["q"], faq["a"]) for faq in guide["faqs"]])
+            self.assertEqual(schema_pairs, [(faq["q"], plain_text(faq["a"])) for faq in guide["faqs"]])
             lender = next(
                 item
                 for item in schemas
@@ -189,7 +190,7 @@ class GuidesAndMarketsTests(unittest.TestCase):
             self.assertEqual(html.count('<details class="geo-faq">'), len(market["faqs"]))
             for faq in market["faqs"]:
                 self.assertIn(html_lib.escape(faq["q"]), html)
-                self.assertIn(html_lib.escape(faq["a"]), html)
+                self.assertIn(plain_text(faq["a"]), html_lib.unescape(re.sub(r"<[^>]+>", "", html)))
             for related in market["related_guides"]:
                 self.assertIn(related, html)
             self._assert_compliance(html)
@@ -204,7 +205,7 @@ class GuidesAndMarketsTests(unittest.TestCase):
                 (entity["name"], entity["acceptedAnswer"]["text"])
                 for entity in faq_schema["mainEntity"]
             ]
-            self.assertEqual(schema_pairs, [(faq["q"], faq["a"]) for faq in market["faqs"]])
+            self.assertEqual(schema_pairs, [(faq["q"], plain_text(faq["a"])) for faq in market["faqs"]])
 
         missing = self.client.get("/markets/not-a-market")
         self.assertEqual(missing.status_code, 404)
