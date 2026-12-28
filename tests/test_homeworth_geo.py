@@ -140,6 +140,12 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertIn(html_lib.escape(service["nav_label"]), hub.text)
         self.assertIn("Brooklyn loan-type hubs", hub.text)
         self.assertIn("Brooklyn neighborhood guides", hub.text)
+        self.assertIn("Home equity lenders in Brooklyn, NY", hub.text)
+        self.assertIn("Brooklyn apartment loans", hub.text)
+        heloc = self.client.get("/brooklyn/heloc")
+        self.assertEqual(heloc.status_code, 200)
+        self.assertIn("<h2>Home equity lenders in Brooklyn, NY</h2>", heloc.text)
+        self.assertIn("What do home equity lenders in Brooklyn, NY usually review first?", heloc.text)
         self.assertIn("/start?source=geo-brooklyn", hub.text)
         self.assertIn("tel:+19174999599", hub.text)
         hub_schemas = _json_ld(hub.text)
@@ -376,7 +382,7 @@ class BrooklynGeoTests(unittest.TestCase):
             for neighborhood in PAGES.values():
                 self.assertIn(neighborhood["path"], html)
             self.assertGreaterEqual(len(hub["faqs"]), 4)
-            self.assertLessEqual(len(hub["faqs"]), 5)
+            self.assertLessEqual(len(hub["faqs"]), 6)
             for faq in hub["faqs"]:
                 self.assertIn(html_lib.escape(faq["q"]), html)
                 self.assertIn(plain_text(faq["a"]), html_lib.unescape(re.sub(r"<[^>]+>", "", html)))

@@ -58,7 +58,7 @@ def _article_schema(guide: dict, canonical: str) -> dict:
         "mainEntityOfPage": canonical,
         "url": canonical,
         "datePublished": "2026-12-25",
-        "dateModified": "2026-12-25",
+        "dateModified": "2026-12-28",
         "author": {"@id": PERSON_ID},
         "publisher": {
             "@type": "Organization",
@@ -189,17 +189,17 @@ def _path_catalog() -> dict[str, dict]:
         GUIDES_HUB["path"]: {
             "path": GUIDES_HUB["path"],
             "nav_label": "Guides",
-            "hub_blurb": GUIDES_HUB["intro"],
+            "hub_blurb": plain_text(GUIDES_HUB["intro"]),
         },
         MARKETS_HUB["path"]: {
             "path": MARKETS_HUB["path"],
             "nav_label": "Markets",
-            "hub_blurb": MARKETS_HUB["intro"],
+            "hub_blurb": plain_text(MARKETS_HUB["intro"]),
         },
         HUB["path"]: {
             "path": HUB["path"],
             "nav_label": "Brooklyn hub",
-            "hub_blurb": HUB["intro"],
+            "hub_blurb": plain_text(HUB["intro"]),
         },
     }
     for guide in GUIDES.values():
@@ -358,6 +358,14 @@ def page_markets_hub() -> str:
         list(MARKETS.values()),
         button_label=lambda page: f"Read the {page['nav_label']} market",
     )
+    extra_sections = _qa_html(MARKETS_HUB.get("sections") or [], budget)
+    hub_faqs = MARKETS_HUB.get("faqs") or []
+    faq_block = ""
+    if hub_faqs:
+        faq_block = f"""<section class="geo-section">
+    <h2>Questions owners ask about these markets</h2>
+    <div class="geo-faq-list">{_faq_html(hub_faqs, budget)}</div>
+  </section>"""
     body = f"""{_site_header(eyebrow="Markets", start_href="/start?source=markets")}
 <main class="wrap geo-wrap">
   <nav class="geo-crumbs" aria-label="Breadcrumb">
@@ -371,6 +379,7 @@ def page_markets_hub() -> str:
     <a class="btn" href="/start?source=markets">Start with your home's value</a>
     <a class="btn secondary" href="tel:{esc(PHONE_TEL)}">Call {esc(COMPLIANCE_PHONE_DISPLAY)}</a>
   </div>
+  {extra_sections}
   <section class="geo-section">
     <h2>Regional markets</h2>
     <p class="geo-section-lead">{budget.render(MARKETS_HUB.get("regional_lead") or "Queens, Nassau County and Long Island, Northern New Jersey, South Florida, and Central Florida.")}</p>
@@ -386,6 +395,7 @@ def page_markets_hub() -> str:
     <p class="geo-section-lead">{budget.render(MARKETS_HUB.get("product_lead") or "The four Brooklyn product hubs that sit with the neighborhood set.")}</p>
     <div class="geo-hub-grid">{service_cards}</div>
   </section>
+  {faq_block}
   {_cta_band(start_href="/start?source=markets", heading="See an estimate for your home", copy="HomeWorth starts with the address. Market pages stay here when you want the local housing and financing context first.")}
   {_compliance_block()}
 </main>"""
@@ -404,6 +414,8 @@ def page_markets_hub() -> str:
         ),
         _breadcrumb_schema(crumbs),
     ]
+    if hub_faqs:
+        json_ld.append(_faq_schema(hub_faqs))
     return _seo_document(
         title=MARKETS_HUB["title"],
         description=MARKETS_HUB["description"],
@@ -420,6 +432,7 @@ def page_market(slug: str) -> str | None:
     budget = LinkBudget(page["path"])
     lead = budget.render(page["hero_lead"])
     more_intro = "".join(f"<p>{budget.render(paragraph)}</p>" for paragraph in page["intro"])
+    extra_sections = _qa_html(page.get("sections") or [], budget)
     scenarios = "".join(
         f"""<article class="geo-scan-card">
   <h3>{esc(item["title"])}</h3>
@@ -457,6 +470,7 @@ def page_market(slug: str) -> str | None:
     {_hero_ctas(start_href)}
   </section>
   <div class="geo-intro">{more_intro}</div>
+  {extra_sections}
   {_cta_band(start_href=start_href, heading=f"Talk through this {page['nav_label']} scenario", copy=page["cta_copy"])}
   <section class="geo-section">
     <h2>{esc(page["scenarios_heading"])}</h2>
