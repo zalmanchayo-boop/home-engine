@@ -284,6 +284,19 @@ def _illustrative_html(page: dict, budget: LinkBudget | None = None) -> str:
   </section>"""
 
 
+def _hub_sections_html(sections: list[dict], budget: LinkBudget) -> str:
+    blocks = []
+    for section in sections:
+        paragraphs = "".join(f"<p>{budget.render(paragraph)}</p>" for paragraph in section["body"])
+        blocks.append(
+            f"""<section class="geo-section">
+    <h2>{esc(section["h2"])}</h2>
+    {paragraphs}
+  </section>"""
+        )
+    return "\n".join(blocks)
+
+
 def page_brooklyn_hub() -> str:
     crumbs = [("Home", f"{SITE}/"), ("Brooklyn", f"{SITE}/brooklyn")]
     budget = LinkBudget(HUB["path"])
@@ -296,6 +309,7 @@ def page_brooklyn_hub() -> str:
   <h1>{esc(HUB["h1"])}</h1>
   <p class="lede geo-lede">{budget.render(HUB["intro"])}</p>
   <p>{esc(HUB["office_note"])}</p>
+  {_hub_sections_html(HUB.get("sections") or [], budget)}
   <div class="geo-cta-actions">
     <a class="btn" href="/start?source=geo-brooklyn">Start with your home's value</a>
     <a class="btn secondary" href="tel:{esc(PHONE_TEL)}">Call {esc(PHONE_DISPLAY)}</a>
@@ -469,6 +483,7 @@ def page_service_hub(slug: str) -> str | None:
     {_hero_ctas(start_href)}
   </section>
   <div class="geo-intro">{more_intro}</div>
+  {_hub_sections_html(page.get("sections") or [], budget)}
   {_cta_band(start_href=start_href, heading=f"Talk through this {page['nav_label']} question", copy=page["cta_copy"])}
   <section class="geo-section">
     <h2>{esc(page["scenarios_heading"])}</h2>

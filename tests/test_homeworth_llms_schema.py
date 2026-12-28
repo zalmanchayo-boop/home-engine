@@ -43,12 +43,13 @@ PUBLIC_ENTITY_PATHS = [
     next(iter(PAGES.values()))["path"],
 ]
 FAQ_PATHS = [
+    "/markets",
     *[guide["path"] for guide in GUIDES.values()],
     *[market["path"] for market in MARKETS.values()],
     *[hub["path"] for hub in SERVICE_HUBS.values()],
     *[page["path"] for page in PAGES.values()],
 ]
-HUBS_WITHOUT_FAQ = ["/", "/start", "/guides", "/markets", "/brooklyn"]
+HUBS_WITHOUT_FAQ = ["/", "/start", "/guides", "/brooklyn"]
 NEW_SAME_AS = [
     "https://maps.app.goo.gl/QL457Dz3kj1V7xvJA",
     "https://app.qwoted.com/sources/zalman-chayo",

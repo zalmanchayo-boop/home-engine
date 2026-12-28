@@ -855,20 +855,22 @@ GUIDES: dict[str, dict] = {
             "Accessing equity on investment properties, including rented or vacant homes, "
             "without automatically replacing the investor first mortgage."
         ),
-        "title": "Investment Property HELOC for Rented or Vacant Homes | HomeWorth",
+        "title": "Non-Owner-Occupied & Florida Investment Property HELOC | HomeWorth",
         "description": (
-            "How an investment-property HELOC can work on rented or vacant homes: second-lien "
-            "equity, occupancy rules, and how it differs from a DSCR first mortgage."
+            "How a non-owner-occupied HELOC can work on rented or vacant investment homes, "
+            "including Florida investment property HELOCs, 1–4 unit rentals, lines up to "
+            "$750,000 where eligible, and virtual or automated appraisal options."
         ),
         "h1": "Accessing equity on investment properties, including rented or vacant homes",
         "eyebrow": "Investment property HELOC",
-        "kicker": "Rented, vacant, and investor-held 1–4 family equity",
+        "kicker": "Non-owner-occupied, rented, vacant, and Florida investor equity",
         "answer": (
             [
-                "An investment-property HELOC is a home equity line reviewed on a non-owner-occupied "
-                "house, condo, or 1–4 family building, including homes that are rented or vacant. "
+                "An investment-property HELOC is a non-owner-occupied home equity line reviewed on "
+                "a house, condo, or 1–4 family building, including homes that are rented or vacant. "
                 "Where eligible, the line can sit behind an existing investor first mortgage so "
-                "equity is accessed without automatically replacing that first loan. Brooklyn and NYC "
+                "equity is accessed without automatically replacing that first loan. Florida "
+                "investment property HELOCs may be reviewed where licensed. Brooklyn and NYC "
                 "files can also start on the ",
                 a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
                 " hub. Occupancy, "
@@ -923,6 +925,52 @@ GUIDES: dict[str, dict] = {
                 ],
             },
             {
+                "h2": "What is a non-owner-occupied HELOC?",
+                "body": [
+                    (
+                        "A non-owner-occupied HELOC is a home equity line on a property the "
+                        "borrower does not occupy as a primary residence. That includes rented "
+                        "1–4 unit homes, vacant investment houses, and investor-held condos or "
+                        "townhouses. Occupancy is stated on the application. Primary-residence "
+                        "HELOC rules should not be assumed on a non-owner-occupied file."
+                    ),
+                    (
+                        "Where eligible, revolving lines up to $750,000 may be available, and "
+                        "some programs may use a virtual or automated appraisal instead of an "
+                        "in-person visit. Those figures and valuation options are program "
+                        "ceilings and options, not amounts or methods every investor receives. "
+                        "Lease status, vacancy, remaining equity, credit, and reserves still "
+                        "sit on the review."
+                    ),
+                ],
+            },
+            {
+                "h2": "Can I get a HELOC on an investment property in Florida?",
+                "body": [
+                    (
+                        [
+                            "A Florida investment property HELOC, sometimes searched as an "
+                            "investor HELOC in Florida, may be reviewed on an eligible rented "
+                            "or vacant 1–4 unit home, condo, or townhouse. ",
+                            a("South Florida", "/markets/south-florida"),
+                            " files often involve condo associations, wind or flood insurance, "
+                            "and investor concentration. ",
+                            a("Central Florida", "/markets/central-florida"),
+                            " files more often involve single-family rentals, vacancy, and "
+                            "lease type. Occupancy and building rules come before a line amount.",
+                        ]
+                    ),
+                    (
+                        "Zalman Chayo is licensed in New York, New Jersey, and Florida through "
+                        "Meadowbrook Financial Mortgage Bankers Corp. Florida licensing and "
+                        "program rules still apply to each property. A Florida investor HELOC "
+                        "is typically a second lien behind an existing investor first mortgage, "
+                        "where the program accepts non-owner occupancy. Availability is not the "
+                        "same on every county, condo, or vacant file."
+                    ),
+                ],
+            },
+            {
                 "h2": "Which markets commonly raise this question?",
                 "body": [
                     (
@@ -952,6 +1000,7 @@ GUIDES: dict[str, dict] = {
                 ["Vacant investment home", "HELOC only if the program accepts vacancy", "Vacancy disclosure, insurance, condition, value"],
                 ["Purchase or replace the investor first loan", "DSCR or another investor first mortgage", "Rent, PITIA, appraisal, occupancy"],
                 ["Primary residence equity", "Owner-occupied HELOC path", "Owner occupancy, not investor rules"],
+                ["Florida non-owner-occupied rental or vacant home", "Investor HELOC where licensed and eligible", "Occupancy, insurance, association rules, equity"],
             ],
         },
         "faqs": [
@@ -996,6 +1045,36 @@ GUIDES: dict[str, dict] = {
                     "same in every county or on every condo or 1–4 family file."
                 ),
             },
+            {
+                "q": "What is a non-owner-occupied HELOC?",
+                "a": (
+                    "A non-owner-occupied HELOC is a home equity line on a property the "
+                    "borrower does not live in as a primary residence, including rented or "
+                    "vacant investment homes. It is usually a second lien. Occupancy, lease "
+                    "or vacancy, equity, credit, and reserves are part of the review. Not "
+                    "every HELOC program accepts non-owner occupancy."
+                ),
+            },
+            {
+                "q": "Can I get a HELOC on an investment property in Florida?",
+                "a": (
+                    "A HELOC on an investment property in Florida may be reviewed where the "
+                    "program accepts non-owner occupancy and the property is eligible. "
+                    "Zalman Chayo is licensed in New York, New Jersey, and Florida through "
+                    "Meadowbrook Financial Mortgage Bankers Corp. Condo rules, insurance, "
+                    "vacancy, and combined loan-to-value still apply."
+                ),
+            },
+            {
+                "q": "How does an investor HELOC in Florida differ from a primary-residence HELOC?",
+                "a": (
+                    "An investor HELOC in Florida is reviewed as non-owner-occupied or "
+                    "second-home occupancy, not as a primary residence. Where eligible, "
+                    "revolving lines up to $750,000 and virtual or automated appraisal "
+                    "options may be available. The approved line depends on value, liens, "
+                    "credit, and the property. Vacant or rented status is disclosed up front."
+                ),
+            },
         ],
         "related_guides": [
             "dscr-rental-property-loans-ny-nj-fl",
@@ -1011,7 +1090,8 @@ GUIDES: dict[str, dict] = {
         ],
         "cta_copy": (
             "Open HomeWorth with the investment-property address, or call to talk through "
-            "rented versus vacant occupancy and whether the investor first mortgage should stay."
+            "non-owner-occupied, rented, or vacant status, including Florida investor files, "
+            "and whether the first mortgage should stay."
         ),
         "start_source": "guide-investment-heloc",
         "service_type": "Investment property home equity line of credit",

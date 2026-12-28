@@ -269,3 +269,81 @@ class GuidesAndMarketsTests(unittest.TestCase):
         self.assertIn("vacant", invest.lower())
         self.assertIn("rented", invest.lower())
         self.assertTrue(re.search(r"self-employed HELOC", heloc, flags=re.IGNORECASE))
+
+    def test_gsc_long_tail_queries_are_answered_on_existing_pages(self):
+        nassau = self.client.get("/markets/nassau-county-long-island-ny")
+        self.assertEqual(nassau.status_code, 200)
+        nassau_html = nassau.text
+        self.assertIn("How can I afford a $1 million house in Nassau County?", nassau_html)
+        for phrase in (
+            "loan-to-value",
+            "jumbo",
+            "conforming",
+            "$1,224,750",
+            "property taxes",
+            "bridge",
+            "bank-statement",
+            "Non-QM",
+        ):
+            self.assertIn(phrase, nassau_html)
+
+        queens = self.client.get("/markets/queens-ny")
+        self.assertEqual(queens.status_code, 200)
+        queens_html = queens.text
+        for phrase in (
+            "Flushing",
+            "Astoria, Queens mortgage",
+            "home loan in Flushing",
+            "co-op",
+            "self-employed",
+            "investor",
+        ):
+            self.assertIn(phrase, queens_html)
+        self.assertIn("What home loan, refinance, or HELOC options apply in Flushing, Queens?", queens_html)
+        self.assertIn("How does an Astoria, Queens mortgage, refinance, or HELOC review work?", queens_html)
+
+        markets = self.client.get("/markets")
+        self.assertEqual(markets.status_code, 200)
+        markets_html = markets.text
+        self.assertIn("Flushing", markets_html)
+        self.assertIn("Astoria, Queens mortgage", markets_html)
+        self.assertIn("What home loan options can be reviewed in Flushing, Queens?", markets_html)
+        self.assertIn("Does this markets hub cover Astoria, Queens mortgages?", markets_html)
+        self.assertIn('<details class="geo-faq">', markets_html)
+
+        invest = self.client.get("/guides/investment-property-heloc-vacant-or-rented")
+        self.assertEqual(invest.status_code, 200)
+        invest_html = invest.text
+        for phrase in (
+            "non-owner-occupied HELOC",
+            "investment property in Florida",
+            "investor HELOC in Florida",
+            "$750,000",
+            "virtual or automated appraisal",
+            "1–4 unit",
+            "vacant",
+            "rented",
+        ):
+            self.assertIn(phrase, invest_html)
+        self.assertIn("Zalman Chayo is licensed in New York, New Jersey, and Florida", invest_html)
+        self.assertIn("Meadowbrook Financial Mortgage Bankers Corp.", invest_html)
+
+        for path in (
+            "/markets/nassau-county-long-island-ny",
+            "/markets/queens-ny",
+            "/markets",
+            "/guides/investment-property-heloc-vacant-or-rented",
+        ):
+            html = self.client.get(path).text
+            self.assertIn("HomeWorth", html)
+            self.assertIn("Instrument+Serif", html)
+            self.assertIn("Geist", html)
+            self.assertNotIn("RentCast", html)
+            self.assertNotIn("[&#x27;", html)
+            for phrase in BANNED:
+                self.assertNotIn(phrase, html.lower())
+        css = self.client.get("/hw-static/homeworth.css")
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("#055AC0", css.text)
+        self.assertIn("#d8b579", css.text)
+        self.assertIn("#2d3a50", css.text)
