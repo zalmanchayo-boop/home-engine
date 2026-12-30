@@ -72,16 +72,16 @@ def proof_strip_html(*, compact_home: bool = False) -> str:
 
 
 HOMEPAGE_PROOF_CSS = """
-.hw-review-proof{background:#f9f7f1;color:#2d3a50;border:1px solid #e2ddd2;border-radius:18px;padding:14px 16px 12px;margin:14px 0 8px;font-family:"Geist",system-ui,-apple-system,sans-serif}
-.hw-review-kicker{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#465660}
-.hw-review-rating{margin:0 0 4px;font-family:"Instrument Serif",Georgia,serif;font-size:22px;line-height:1.15;color:#2d3a50}
+.hw-review-proof{background:#111417;color:#efe3cc;border:1px solid #1f252b;border-radius:18px;padding:14px 16px 12px;margin:18px 0 8px;font-family:"Inter Tight",Inter,system-ui,sans-serif}
+.hw-review-kicker{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#8b98a5}
+.hw-review-rating{margin:0 0 4px;font-family:"Instrument Serif",Georgia,serif;font-size:22px;line-height:1.15;color:#efe3cc}
 .hw-review-rating b{font-weight:400}
 .hw-review-star{color:#d8b579}
-.hw-review-sources{margin:0 0 8px;font-size:13px;color:#465660}
+.hw-review-sources{margin:0 0 8px;font-size:13px;color:#8b98a5}
 .hw-review-links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 8px}
-.hw-review-links a{color:#055AC0;font-weight:700;font-size:14px;text-decoration:none}
+.hw-review-links a{color:#d4b483;font-weight:700;font-size:14px;text-decoration:none}
 .hw-review-links a:hover{text-decoration:underline}
-.hw-review-advisor{margin:0;font-size:12px;line-height:1.45;color:#465660}
+.hw-review-advisor{margin:0;font-size:12px;line-height:1.45;color:#8b98a5}
 .hw-home-discover{background:#111417;color:#efe3cc;border:1px solid #1f252b;border-radius:18px;padding:14px 16px;margin:12px 0 8px;font-family:"Inter Tight",Inter,system-ui,sans-serif}
 .hw-home-discover p{margin:0;font-size:14px;line-height:1.5;color:#c9c2b4}
 .hw-home-discover a{color:#d4b483;font-weight:600;text-decoration:underline;text-underline-offset:2px}
@@ -98,8 +98,8 @@ def homepage_html(raw_html: str) -> str:
     )
     html = raw_html.replace("</head>", f"{head_inject}</head>", 1)
     html = html.replace(
-        "</header>",
-        f"</header>\n{proof_strip_html(compact_home=True)}\n{homepage_discover_html()}",
+        "<footer>",
+        f"{proof_strip_html(compact_home=True)}\n{homepage_discover_html()}\n<footer>",
         1,
     )
     return html
