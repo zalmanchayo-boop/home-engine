@@ -148,12 +148,18 @@ class BrooklynGeoTests(unittest.TestCase):
         self.assertIn("What do home equity lenders in Brooklyn, NY usually review first?", heloc.text)
         self.assertIn("/start?source=geo-brooklyn", hub.text)
         self.assertIn("tel:+19174999599", hub.text)
+        self.assertIn("760 Montgomery St, Brooklyn, NY 11213", hub.text)
         hub_schemas = _json_ld(hub.text)
         hub_lender = next(
             item
             for item in hub_schemas
             if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
         )
+        self.assertEqual(hub_lender["address"]["streetAddress"], "760 Montgomery St")
+        self.assertEqual(hub_lender["address"]["addressLocality"], "Brooklyn")
+        self.assertEqual(hub_lender["address"]["addressRegion"], "NY")
+        self.assertEqual(hub_lender["address"]["postalCode"], "11213")
+        self.assertEqual(hub_lender["address"]["addressCountry"], "US")
         _assert_verified_same_as(self, hub_lender)
 
         titles = {HUB["title"]}
@@ -186,6 +192,7 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertIn("Zalman Chayo | Mortgage Loan Originator | NMLS #1775411", html)
             self.assertIn("Meadowbrook Financial Mortgage Bankers Corp. | NMLS #177308", html)
             self.assertIn("Equal Housing Lender", html)
+            self.assertIn("760 Montgomery St, Brooklyn, NY 11213", html)
             self.assertIn("Financing options and terms depend on borrower and property eligibility.", html)
             self.assertIn(f"/start?source={page['start_source']}", html)
             self.assertIn("tel:+19174999599", html)
@@ -234,8 +241,11 @@ class BrooklynGeoTests(unittest.TestCase):
                 if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
             )
             self.assertEqual(lender["telephone"], "+19174999599")
-            self.assertEqual(lender["address"]["streetAddress"], "332 New York Ave")
+            self.assertEqual(lender["address"]["streetAddress"], "760 Montgomery St")
+            self.assertEqual(lender["address"]["addressLocality"], "Brooklyn")
+            self.assertEqual(lender["address"]["addressRegion"], "NY")
             self.assertEqual(lender["address"]["postalCode"], "11213")
+            self.assertEqual(lender["address"]["addressCountry"], "US")
             _assert_verified_same_as(self, lender)
             crumbs = next(item for item in schemas if item.get("@type") == "BreadcrumbList")
             names = [entry["name"] for entry in crumbs["itemListElement"]]
@@ -260,7 +270,7 @@ class BrooklynGeoTests(unittest.TestCase):
         signatures = {
             "crown-heights-heloc": [
                 "$750,000",
-                "New York Avenue",
+                "Montgomery Street",
                 "Prospect Lefferts Gardens townhouse",
             ],
             "borough-park-self-employed-mortgage": [
@@ -376,6 +386,7 @@ class BrooklynGeoTests(unittest.TestCase):
             self.assertIn("Zalman Chayo | Mortgage Loan Originator | NMLS #1775411", html)
             self.assertIn("Meadowbrook Financial Mortgage Bankers Corp. | NMLS #177308", html)
             self.assertIn("Equal Housing Lender", html)
+            self.assertIn("760 Montgomery St, Brooklyn, NY 11213", html)
             self.assertIn('href="/brooklyn"', html)
             for path in expected_cross_links[hub["slug"]]:
                 self.assertIn(path, html)
@@ -419,6 +430,11 @@ class BrooklynGeoTests(unittest.TestCase):
                 for item in schemas
                 if isinstance(item.get("@type"), list) and "MortgageLender" in item["@type"]
             )
+            self.assertEqual(lender["address"]["streetAddress"], "760 Montgomery St")
+            self.assertEqual(lender["address"]["addressLocality"], "Brooklyn")
+            self.assertEqual(lender["address"]["addressRegion"], "NY")
+            self.assertEqual(lender["address"]["postalCode"], "11213")
+            self.assertEqual(lender["address"]["addressCountry"], "US")
             _assert_verified_same_as(self, lender)
             crumbs = next(item for item in schemas if item.get("@type") == "BreadcrumbList")
             names = [entry["name"] for entry in crumbs["itemListElement"]]
