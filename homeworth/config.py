@@ -105,6 +105,22 @@ def instant_alert_cooldown_minutes() -> int:
         return 15
 
 
+LEGACY_LO_CONTACT_EMAIL = "zchayo@mfmbankers.com"
+DEFAULT_LO_ALERT_EMAIL = "zalmanchayo@gmail.com"
+
+
+def lo_alert_email() -> str:
+    """Inbox for default loan-officer alerts and recaps.
+
+    HOMEWORTH_LO_ALERT_EMAIL overrides the standing default. The work mailbox
+    is never used as a silent fallback.
+    """
+    configured = env("HOMEWORTH_LO_ALERT_EMAIL")
+    if configured:
+        return mailbox_address(configured) or configured
+    return DEFAULT_LO_ALERT_EMAIL
+
+
 def lo_alerts_disabled() -> bool:
     return env("HOMEWORTH_LO_ALERTS_DISABLED").lower() in {"1", "true", "yes"}
 

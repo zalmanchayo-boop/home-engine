@@ -40,6 +40,8 @@ services:
         value: "50"
       - key: LO_INSTANT_ALERT_COOLDOWN_MINUTES
         value: "15"
+      - key: HOMEWORTH_LO_ALERT_EMAIL
+        sync: false  # LO alerts/recaps; code default is zalmanchayo@gmail.com
       - key: HOMEWORTH_AUTO_SCHEDULER
         value: "true"
       - key: RESEND_WEBHOOK_SECRET

@@ -18,8 +18,8 @@ import server  # noqa: E402
 from homeworth.seed import by_scenario, full_address  # noqa: E402
 from homeworth.services.dashboard import build_pmi_card, normalize_upgrades  # noqa: E402
 from homeworth.services.homeowners import upsert_homeowner  # noqa: E402
+from tests.homeworth_fixtures import real_homeowner  # noqa: E402
 from homeworth.store import (  # noqa: E402
-    get_homeowner_by_email,
     get_pmi_pref,
     get_referral,
     get_value_tune,
@@ -198,7 +198,7 @@ class DashboardUpgradeTests(unittest.TestCase):
         self.assertFalse(hidden["visible"])
 
     def test_checkin_saves_and_alerts_only_actionable_intents(self):
-        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        rachel = real_homeowner()
         token = rachel["token"]
         page = self.client.get(f"/d/{token}")
         self.assertIn("What's on your mind?", page.text)
@@ -233,7 +233,7 @@ class DashboardUpgradeTests(unittest.TestCase):
         self.assertIn("Lower my payment", admin.text)
 
     def test_in_page_message_persists_and_alerts_with_note(self):
-        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        rachel = real_homeowner()
         token = rachel["token"]
         page = self.client.get(f"/d/{token}")
         self.assertIn('id="message-modal"', page.text)
@@ -260,7 +260,7 @@ class DashboardUpgradeTests(unittest.TestCase):
         payload = self.resend_calls[0]["kwargs"]["json"]
         self.assertIn(note, payload["html"])
         self.assertIn(note, payload["text"])
-        self.assertIn("Rachel Klein", payload["html"])
+        self.assertIn("Amina Brooks", payload["html"])
         self.assertIn(full_address(rachel), payload["html"])
         self.assertIn("PMI", payload["html"])
         self.assertIn(f"https://home-engine.onrender.com/d/{token}", payload["html"])

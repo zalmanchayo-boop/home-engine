@@ -20,6 +20,7 @@ from homeworth.providers.rentcast import parse_avm  # noqa: E402
 from homeworth.seed import by_scenario  # noqa: E402
 from homeworth.services.digest import send_due_digests, send_monthly_digest  # noqa: E402
 from homeworth.services.homeowners import import_homeowners_csv, upsert_homeowner  # noqa: E402
+from tests.homeworth_fixtures import real_homeowner  # noqa: E402
 from homeworth.store import (  # noqa: E402
     api_usage_summary,
     get_cached_comps,
@@ -159,7 +160,7 @@ class Phase2Tests(unittest.TestCase):
 
     def test_email_send_burns_zero_rentcast_and_blocks_duplicates(self):
         os.environ["RENTCAST_API_KEY"] = "rc_test"
-        homeowner = get_homeowner_by_email(by_scenario("refinance")["email"])
+        homeowner = real_homeowner(email="priya.live@example.com", name="Priya Live", zip="11209")
         self.assertIsNotNone(homeowner)
         with patch("homeworth.providers.rentcast.httpx.get", side_effect=self._fake_rentcast), patch(
             "homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend

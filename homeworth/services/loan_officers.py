@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from ..brand import BRAND
+from ..config import LEGACY_LO_CONTACT_EMAIL, lo_alert_email
 from ..store import (
     default_loan_officer,
     get_loan_officer,
@@ -164,7 +165,7 @@ def officer_for_homeowner(homeowner: dict | None) -> dict[str, Any]:
     phone = str((officer.get("phone") if officer else None) or "").strip() or brand["phone_display"]
     nmls = (officer.get("nmls") if officer else None) or brand["nmls"]
     company = (officer.get("company") if officer else None) or lender["legal_name"]
-    email = str((officer or {}).get("email") or "").strip() or "zchayo@mfmbankers.com"
+    email = str((officer or {}).get("email") or "").strip() or LEGACY_LO_CONTACT_EMAIL
     return {
         "id": (officer or {}).get("id"),
         "name": name,
@@ -181,6 +182,30 @@ def officer_for_homeowner(homeowner: dict | None) -> dict[str, Any]:
         "daily_recap_enabled": bool((officer or {}).get("daily_recap_enabled", True)),
         "weekly_recap_enabled": bool((officer or {}).get("weekly_recap_enabled", True)),
     }
+
+
+def alert_recipient_for_officer(officer: dict[str, Any] | None) -> str:
+    """Inbox for LO instant alerts and recaps. Never silently falls back to the work mailbox."""
+    configured = lo_alert_email()
+    email = str((officer or {}).get("email") or "").strip()
+    lowered = email.lower()
+    default = default_loan_officer()
+    is_default = bool(
+        default
+        and (officer or {}).get("id")
+        and int(officer["id"]) == int(default["id"])
+    )
+    remappable = {
+        "",
+        LEGACY_LO_CONTACT_EMAIL.lower(),
+        configured.lower(),
+        "zalmanchayo@gmail.com",
+    }
+    if is_default or lowered in remappable:
+        if is_default and email and lowered not in remappable:
+            return email
+        return configured
+    return email
 
 
 def advisor_lines_for(officer: dict[str, Any] | None = None) -> list[str]:

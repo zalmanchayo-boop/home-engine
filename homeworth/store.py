@@ -303,6 +303,7 @@ def init_db(path: str | Path) -> None:
         _ensure_column(con, "hw_homeowners", "email_suppressed", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(con, "hw_homeowners", "suppressed_reason", "TEXT")
         _ensure_column(con, "hw_homeowners", "suppressed_at", "REAL")
+        _ensure_column(con, "hw_homeowners", "is_demo", "INTEGER NOT NULL DEFAULT 0")
         con.execute(
             """
             CREATE TABLE IF NOT EXISTS cron_runs (
@@ -1113,6 +1114,7 @@ def _homeowner_from_row(row: sqlite3.Row) -> dict[str, Any]:
         "email_suppressed": bool(row["email_suppressed"]) if "email_suppressed" in row.keys() else False,
         "suppressed_reason": (row["suppressed_reason"] if "suppressed_reason" in row.keys() else None) or "",
         "suppressed_at": float(row["suppressed_at"]) if "suppressed_at" in row.keys() and row["suppressed_at"] not in (None, "") else None,
+        "is_demo": bool(row["is_demo"]) if "is_demo" in row.keys() else False,
     }
 
 
@@ -1195,6 +1197,16 @@ def list_homeowners(*, active_only: bool = True) -> list[dict[str, Any]]:
     return [_homeowner_from_row(row) for row in rows]
 
 
+def _record_is_demo(record: dict[str, Any], existing: dict[str, Any] | None = None) -> bool:
+    from .seed import is_demo_homeowner
+
+    if record.get("is_demo") in (True, 1, "1"):
+        return True
+    if existing and existing.get("is_demo"):
+        return True
+    return is_demo_homeowner(record) or is_demo_homeowner(existing)
+
+
 def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
     now = time.time()
     existing = None
@@ -1240,6 +1252,7 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
             record.get("opted_in_at"),
             1,
             now,
+            1 if _record_is_demo(record, existing) else 0,
         )
         if existing:
             con.execute(
@@ -1251,7 +1264,8 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
                     mortgage_balance=?, rate=?, term_years=?, first_payment=?, credit=?,
                     scenario=?, scenario_title=?, dashboard_lead=?, lat=?, lon=?,
                     bigin_contact_id=?, loan_officer_id=?, phone=?, monthly_pi=?,
-                    remaining_months=?, escrow_monthly=?, opted_in_at=?, active=?, updated_at=?
+                    remaining_months=?, escrow_monthly=?, opted_in_at=?, active=?, updated_at=?,
+                    is_demo=?
                 WHERE id=?
                 """,
                 (*fields, existing["id"]),
@@ -1266,10 +1280,10 @@ def save_homeowner(record: dict[str, Any]) -> dict[str, Any]:
                     mortgage_balance, rate, term_years, first_payment, credit, scenario,
                     scenario_title, dashboard_lead, lat, lon, bigin_contact_id, loan_officer_id,
                     phone, monthly_pi, remaining_months, escrow_monthly, opted_in_at,
-                    active, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    active, created_at, updated_at, is_demo
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (*fields, now),
+                (*fields[:-1], now, fields[-1]),
             )
             homeowner_id = int(cur.lastrowid)
         con.commit()
@@ -2208,6 +2222,31 @@ def recap_already_sent(loan_officer_id: int, kind: str, period_key: str) -> bool
     return row is not None
 
 
+def _mark_seeded_demo_homeowners() -> None:
+    from .seed import DEMO_EMAILS, DEMO_PROPERTY_KEYS, DEMO_TOKENS
+
+    if _db_path is None:
+        return
+    con = _connect()
+    try:
+        tokens = tuple(DEMO_TOKENS)
+        emails = tuple(DEMO_EMAILS)
+        keys = tuple(DEMO_PROPERTY_KEYS)
+        con.execute(
+            f"""
+            UPDATE hw_homeowners
+            SET is_demo = 1
+            WHERE token IN ({",".join("?" for _ in tokens)})
+               OR lower(email) IN ({",".join("?" for _ in emails)})
+               OR property_key IN ({",".join("?" for _ in keys)})
+            """,
+            (*tokens, *emails, *keys),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
 def _seed_homeowners() -> None:
     from .seed import HOMEOWNERS
 
@@ -2219,7 +2258,9 @@ def _seed_homeowners() -> None:
         record = dict(homeowner)
         record.setdefault("loan_officer_id", officer_id)
         record.setdefault("opted_in_at", time.time())
+        record["is_demo"] = True
         save_homeowner(record)
+    _mark_seeded_demo_homeowners()
 
 
 def _upgrades_list(raw: Any) -> list[str]:

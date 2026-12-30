@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from ..amort import loan_pi, payments_made, walk_balance
 from ..config import base_url
 from ..providers.resend_email import send_email
-from ..seed import full_address, full_name
+from ..seed import full_address, full_name, is_demo_homeowner
 from ..store import (
     get_homeowner_by_id,
     last_digest_send,
@@ -114,6 +114,15 @@ def send_monthly_digest(
     homeowner = get_homeowner_by_id(int(homeowner_id))
     if homeowner is None:
         return {"ok": False, "error": "not_found"}
+    if is_demo_homeowner(homeowner) and not dry_run:
+        return {
+            "ok": True,
+            "skipped": True,
+            "reason": "demo_profile",
+            "homeowner_id": homeowner["id"],
+            "token": homeowner["token"],
+            "month": year_month or month_key(),
+        }
     if is_suppressed(homeowner):
         skipped = suppression_skip(homeowner)
         skipped["month"] = year_month or month_key()

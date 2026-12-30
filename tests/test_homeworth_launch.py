@@ -32,6 +32,7 @@ from homeworth.services.intro import send_due_intro_sequence, send_intro_touch  
 from homeworth.services.optin import upsert_prospect  # noqa: E402
 from homeworth.services.scheduler import start_scheduler  # noqa: E402
 from homeworth.services.webhooks import verify_svix_signature  # noqa: E402
+from tests.homeworth_fixtures import real_homeowner  # noqa: E402
 from homeworth.store import (  # noqa: E402
     get_homeowner_by_email,
     get_homeowner_by_id,
@@ -133,7 +134,7 @@ class LaunchBlockerTests(unittest.TestCase):
         self.assertTrue(rfc.json()["unsubscribed"])
 
     def test_digest_and_intro_include_unsubscribe_headers_and_skip_suppressed(self):
-        homeowner = get_homeowner_by_email(by_scenario("pmi_removal")["email"])
+        homeowner = real_homeowner(email="daniel.live@example.com", name="Daniel Live")
         with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
             sent = send_monthly_digest(homeowner["id"], dry_run=False)
             self.assertTrue(sent["ok"])
