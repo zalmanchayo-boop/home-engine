@@ -18,6 +18,7 @@ The existing HomeWorth pages keep working with sample data when these keys are u
 | `HOMEWORTH_RENTCAST_MONTHLY_BUDGET` | Optional admin budget display. Defaults to `50`. |
 | `HOMEWORTH_RENTCAST_MARKET_STATS` | Optional. Set to `1` to fetch RentCast ZIP market stats at most once per ZIP per 30 days. Off by default so a new homeowner still uses one AVM request. |
 | `LO_INSTANT_ALERT_COOLDOWN_MINUTES` | Minutes before the same homeowner can trigger another instant loan-officer email. Defaults to `15`. `ask_advisor` and `expert_opinion_requested` still send immediately. |
+| `HOMEWORTH_LO_ALERT_EMAIL` | Inbox for default loan-officer instant alerts and daily/weekly recaps. Defaults to `zalmanchayo@gmail.com`. Seeded demo profiles never send these emails. |
 | `RESEND_WEBHOOK_SECRET` | Optional Svix signing secret for `POST /api/homeworth/webhooks/resend`. When set, invalid signatures are rejected. |
 | `HOMEWORTH_AUTO_SCHEDULER` | Set to `true` to run due HomeWorth jobs in-process every 15 minutes. Defaults to off. |
 
@@ -54,9 +55,11 @@ Pass `Authorization: Bearer $HOMEWORTH_ADMIN_TOKEN` or `X-Admin-Token`.
 
 ## Loan officer alerts and recaps
 
-Each homeowner is assigned a loan officer. Existing rows default to Zalman Chayo (`zchayo@mfmbankers.com`, NMLS `#1775411`). Assign with `loan_officer_id` or `loan_officer_email` on `/admin/homeworth`, CSV import, or `POST /api/homeworth/homeowners/upsert`. Pass `lo_name` (or `loan_officer_name`) to update the stored display name, including when the officer was first created from an email handle such as `Zalmanchayo`.
+Each homeowner is assigned a loan officer. Existing rows default to Zalman Chayo (NMLS `#1775411`). Assign with `loan_officer_id` or `loan_officer_email` on `/admin/homeworth`, CSV import, or `POST /api/homeworth/homeowners/upsert`. Pass `lo_name` (or `loan_officer_name`) to update the stored display name, including when the officer was first created from an email handle such as `Zalmanchayo`.
 
-When a homeowner opens `/d/<token>` or takes a key action, HomeWorth emails that loan officer a short note. A 15-minute cooldown keeps one browsing session to one email. Asking the advisor or requesting an expert opinion still sends immediately.
+When a genuine non-demo homeowner opens `/d/<token>` or takes a key action, HomeWorth emails that loan officer a short note. Default Zalman alerts and recaps go to `HOMEWORTH_LO_ALERT_EMAIL` (defaults to `zalmanchayo@gmail.com`). A 15-minute cooldown keeps one browsing session to one email. Asking the advisor or requesting an expert opinion still sends immediately.
+
+Seeded sample homeowners (Rachel Klein, Daniel Okonkwo, Priya Shah, and any other demo profile) never trigger loan-officer alerts, recap entries, monthly digests, intro mail, or ZIP pulse emails, even when a visitor or crawler opens their dashboard.
 
 Preview the five introductory opt-in emails:
 

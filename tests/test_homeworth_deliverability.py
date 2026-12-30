@@ -22,6 +22,7 @@ from homeworth.seed import by_scenario  # noqa: E402
 from homeworth.services.digest import send_monthly_digest  # noqa: E402
 from homeworth.services.lo_alerts import maybe_send_instant_alert  # noqa: E402
 from homeworth.services.market_pulse import send_market_pulse  # noqa: E402
+from tests.homeworth_fixtures import real_homeowner  # noqa: E402
 from homeworth.store import (  # noqa: E402
     get_homeowner_by_email,
     get_homeowner_by_id,
@@ -29,7 +30,7 @@ from homeworth.store import (  # noqa: E402
     reset_tables,
     save_zip_market,
 )
-from providers.demo import DemoProvider  # noqa: E402
+from providers.base import PropertyValuation  # noqa: E402
 
 
 class FakeResponse:
@@ -74,7 +75,7 @@ class DeliverabilityTests(unittest.TestCase):
         return self.resend_calls[-1]["json"]
 
     def test_digest_and_market_pulse_send_one_click_unsubscribe_headers(self):
-        homeowner = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        homeowner = real_homeowner()
         save_zip_market(
             homeowner["zip"],
             {
@@ -124,11 +125,23 @@ class DeliverabilityTests(unittest.TestCase):
         self.assertIn("unsubscribed", page.text)
 
     def test_plain_text_fallback_on_homeowner_and_lo_emails(self):
-        homeowner = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        homeowner = real_homeowner()
+
+        class _FixedValuation:
+            def estimate_value(self, *, property_key, address=None):
+                return PropertyValuation(
+                    property_key=property_key,
+                    address=address or homeowner["address"],
+                    value=1_250_000,
+                    value_low=1_180_000,
+                    value_high=1_320_000,
+                    source="test",
+                )
+
         valuation = get_monthly_valuation(
             homeowner["property_key"],
             homeowner["address"],
-            DemoProvider(),
+            _FixedValuation(),
         )
         save_zip_market(
             homeowner["zip"],
@@ -175,10 +188,10 @@ class DeliverabilityTests(unittest.TestCase):
             self.assertTrue(alert.get("ok"))
             lo_payload = self._payload()
             self.assertTrue(str(lo_payload.get("text") or "").strip())
-            self.assertEqual(lo_payload["to"], ["zchayo@mfmbankers.com"])
+            self.assertEqual(lo_payload["to"], ["zalmanchayo@gmail.com"])
 
     def test_default_reply_to_avoids_cross_domain_mismatch(self):
-        homeowner = get_homeowner_by_email(by_scenario("pmi_removal")["email"])
+        homeowner = real_homeowner(email="daniel.live@example.com", name="Daniel Live")
         with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
             send_monthly_digest(homeowner["id"], dry_run=False)
         payload = self._payload()

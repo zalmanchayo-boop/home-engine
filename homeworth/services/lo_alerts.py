@@ -20,7 +20,7 @@ from ..config import (
 from ..fmt import money
 from ..pages import esc
 from ..providers.resend_email import send_email
-from ..seed import full_address, full_name
+from ..seed import full_address, full_name, is_demo_homeowner
 from ..store import (
     cache_snapshot,
     canonical_intent,
@@ -35,7 +35,7 @@ from ..store import (
     recap_already_sent,
     record_lo_notification,
 )
-from .loan_officers import first_name, officer_for_homeowner
+from .loan_officers import alert_recipient_for_officer, first_name, officer_for_homeowner
 
 ET = ZoneInfo("America/New_York")
 _ALERT_LOCK = threading.Lock()
@@ -289,7 +289,7 @@ def _activity_rows(loan_officer_id: int, start_ts: float, end_ts: float) -> list
     grouped: dict[str, dict[str, Any]] = {}
     for event in list_engagement_between(start_ts, end_ts):
         homeowner = homeowners.get(event["token"])
-        if homeowner is None:
+        if homeowner is None or is_demo_homeowner(homeowner):
             continue
         action = alert_action(event["event_type"], event.get("intent"))
         bucket = grouped.setdefault(
@@ -377,10 +377,11 @@ def _send_or_preview(
     dry_run: bool,
     http_post=None,
 ) -> dict[str, Any]:
+    recipient = alert_recipient_for_officer(officer)
     preview = {
         "ok": True,
         "dry_run": dry_run,
-        "to": officer["email"],
+        "to": recipient,
         "subject": subject,
         "html": html,
         "text": text,
@@ -391,7 +392,7 @@ def _send_or_preview(
         preview["ok"] = False
         preview["error"] = "RESEND_API_KEY is not configured"
         return preview
-    sent = send_email(to=officer["email"], subject=subject, html=html, text=text, http_post=http_post)
+    sent = send_email(to=recipient, subject=subject, html=html, text=text, http_post=http_post)
     preview["provider_id"] = sent.get("id")
     return preview
 
@@ -418,6 +419,8 @@ def maybe_send_instant_alert(
             record = get_homeowner_record(homeowner["token"]) or homeowner
         if not record.get("id"):
             return {"ok": True, "skipped": True, "reason": "unknown_homeowner"}
+        if is_demo_homeowner(record) or is_demo_homeowner(homeowner):
+            return {"ok": True, "skipped": True, "reason": "demo_profile"}
         officer = officer_for_homeowner(record)
         if not officer.get("id"):
             return {"ok": True, "skipped": True, "reason": "no_loan_officer"}
@@ -498,6 +501,9 @@ def schedule_instant_alert(
     intent: str | None = None,
     extra: dict | None = None,
 ) -> None:
+    if is_demo_homeowner(homeowner):
+        return
+
     def _run() -> None:
         maybe_send_instant_alert(homeowner, event_type, intent, extra=extra)
 
@@ -520,10 +526,12 @@ def _preview_homeowner() -> dict[str, Any]:
 
 
 def preview_email(kind: str) -> dict[str, Any]:
+    from ..config import lo_alert_email
+
     officer = default_loan_officer() or {
         "id": 1,
         "name": "Zalman Chayo",
-        "email": "zchayo@mfmbankers.com",
+        "email": lo_alert_email(),
     }
     homeowner = _preview_homeowner()
     if kind == "instant":

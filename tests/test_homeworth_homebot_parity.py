@@ -27,6 +27,7 @@ from homeworth.services.cron import due_jobs, period_key_for, run_job  # noqa: E
 from homeworth.services.digest import send_monthly_digest  # noqa: E402
 from homeworth.services.market import classify_market_temperature  # noqa: E402
 from homeworth.services.market_pulse import send_due_market_pulses, send_market_pulse  # noqa: E402
+from tests.homeworth_fixtures import real_homeowner  # noqa: E402
 from homeworth.store import (  # noqa: E402
     get_homeowner_by_email,
     get_monthly_valuation,
@@ -93,7 +94,7 @@ class HomebotParityTests(unittest.TestCase):
         raise AssertionError("RentCast should not be called")
 
     def test_homeowner_email_uses_advisor_sender_and_headshot(self):
-        homeowner = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        homeowner = real_homeowner()
         self.assertEqual(homeowner_from_email(), "Zalman Chayo <hello@myhomeequitynow.com>")
         html = send_monthly_digest(homeowner["id"], dry_run=True)["html"]
         self.assertIn("https://myhomeequitynow.com/hw-static/zalman-headshot.jpg", html)
@@ -168,7 +169,7 @@ class HomebotParityTests(unittest.TestCase):
         self.assertIsNone(classify_market_temperature(median_dom="n/a", listing_count=""))
 
     def test_midmonth_zip_pulse_uses_cache_skips_missing_and_never_calls_rentcast(self):
-        homeowner = get_homeowner_by_email(by_scenario("refinance")["email"])
+        homeowner = real_homeowner(email="priya.live@example.com", name="Priya Live", zip="11209")
         skipped = send_market_pulse(homeowner["id"], dry_run=True)
         self.assertTrue(skipped.get("skipped"))
         self.assertEqual(skipped.get("reason"), "no_cached_market")

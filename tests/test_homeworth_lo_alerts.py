@@ -19,7 +19,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 import server  # noqa: E402
 from homeworth.seed import by_scenario  # noqa: E402
 from homeworth.services.digest import send_monthly_digest  # noqa: E402
+from homeworth.services.intro import send_intro_touch  # noqa: E402
+from homeworth.services.market_pulse import send_market_pulse  # noqa: E402
 from homeworth.services.homeowners import import_homeowners_csv, upsert_homeowner  # noqa: E402
+from tests.homeworth_fixtures import real_homeowner  # noqa: E402
 from homeworth.services.lo_alerts import (  # noqa: E402
     maybe_send_instant_alert,
     send_daily_recaps,
@@ -121,8 +124,8 @@ class LoanOfficerAlertTests(unittest.TestCase):
             "/api/homeworth/homeowners/upsert",
             headers=self._auth(),
             json={
-                "name": "Rachel Klein",
-                "email": "rachel.klein@example.com",
+                "name": "Nora Patel",
+                "email": "nora.patel@example.com",
                 "address": "48 Garfield Place",
                 "city": "Brooklyn",
                 "state": "NY",
@@ -162,7 +165,7 @@ class LoanOfficerAlertTests(unittest.TestCase):
         self.assertEqual(len(self.resend_calls), 1)
         payload = self.resend_calls[0]["kwargs"]["json"]
         self.assertEqual(payload["to"], ["riley.chen@example.com"])
-        self.assertIn("Rachel Klein is looking at their home value", payload["subject"])
+        self.assertIn("Nora Patel is looking at their home value", payload["subject"])
         self.assertIn("looking at the value of their home", payload["html"])
         self.assertIn("917-555-0148", payload["html"])
 
@@ -173,40 +176,40 @@ class LoanOfficerAlertTests(unittest.TestCase):
         self.assertIn("/admin/homeworth/lo-email-preview/instant", admin.text)
 
     def test_instant_alert_cooldown_and_priority_bypass(self):
-        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        homeowner = real_homeowner()
         os.environ.pop("HOMEWORTH_LO_ALERTS_DISABLED", None)
         with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
-            first = self.client.get(f"/d/{rachel['token']}")
+            first = self.client.get(f"/d/{homeowner['token']}")
             self.assertEqual(first.status_code, 200)
             self.assertEqual(len(self.resend_calls), 1)
-            second = self.client.get(f"/d/{rachel['token']}")
+            second = self.client.get(f"/d/{homeowner['token']}")
             self.assertEqual(second.status_code, 200)
-            tuned = self.client.post(f"/api/hw/{rachel['token']}/value-feedback", json={"vote": "too_low"})
+            tuned = self.client.post(f"/api/hw/{homeowner['token']}/value-feedback", json={"vote": "too_low"})
             self.assertEqual(tuned.status_code, 200)
             self.assertEqual(len(self.resend_calls), 1)
 
-            asked = self.client.post(f"/api/hw/{rachel['token']}/cta", json={"intent": "ask_question"})
+            asked = self.client.post(f"/api/hw/{homeowner['token']}/cta", json={"intent": "ask_question"})
             self.assertEqual(asked.status_code, 200)
             self.assertEqual(len(self.resend_calls), 2)
             self.assertIn("asked to talk with you", self.resend_calls[1]["kwargs"]["json"]["subject"])
 
             expert = self.client.post(
-                f"/api/hw/{rachel['token']}/event",
+                f"/api/hw/{homeowner['token']}/event",
                 json={"eventType": "expert_opinion", "detail": "Want an expert opinion"},
             )
             self.assertEqual(expert.status_code, 200)
             self.assertEqual(len(self.resend_calls), 3)
             self.assertIn("expert opinion", self.resend_calls[2]["kwargs"]["json"]["subject"])
 
-        last = last_instant_alert(rachel["loan_officer_id"], rachel["id"])
+        last = last_instant_alert(homeowner["loan_officer_id"], homeowner["id"])
         self.assertIsNotNone(last)
         self.assertEqual(last["action"], "expert_opinion_requested")
 
     def test_dashboard_survives_missing_or_failing_resend(self):
-        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        homeowner = real_homeowner()
         os.environ.pop("HOMEWORTH_LO_ALERTS_DISABLED", None)
         os.environ.pop("RESEND_API_KEY", None)
-        page = self.client.get(f"/d/{rachel['token']}")
+        page = self.client.get(f"/d/{homeowner['token']}")
         self.assertEqual(page.status_code, 200)
         self.assertIn("The estimated value of your home is", page.text)
 
@@ -216,21 +219,26 @@ class LoanOfficerAlertTests(unittest.TestCase):
             raise RuntimeError("resend down")
 
         with patch("homeworth.providers.resend_email.httpx.post", side_effect=boom):
-            again = self.client.get(f"/d/{rachel['token']}")
+            again = self.client.get(f"/d/{homeowner['token']}")
         self.assertEqual(again.status_code, 200)
 
     def test_daily_recap_aggregation_skip_and_duplicate_guard(self):
-        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
-        daniel = get_homeowner_by_email(by_scenario("pmi_removal")["email"])
+        first = real_homeowner(name="Amina Brooks", email="amina.brooks.live@example.com")
+        second = real_homeowner(
+            name="Noah Feld",
+            email="noah.feld.live@example.com",
+            address="9 Lincoln Place",
+            zip="11217",
+        )
         empty = send_daily_recaps(dry_run=False, day=self._today())
         self.assertEqual(empty["sent"], 0)
         self.assertTrue(any(row.get("reason") == "no_activity" for row in empty["results"]))
         self.assertEqual(self.resend_calls, [])
 
-        self.client.get(f"/d/{rachel['token']}")
-        self.client.post(f"/api/hw/{rachel['token']}/value-feedback", json={"vote": "spot_on"})
-        self.client.post(f"/api/hw/{rachel['token']}/event", json={"eventType": "carousel_swipe", "detail": "Cash-out"})
-        self.client.get(f"/d/{daniel['token']}")
+        self.client.get(f"/d/{first['token']}")
+        self.client.post(f"/api/hw/{first['token']}/value-feedback", json={"vote": "spot_on"})
+        self.client.post(f"/api/hw/{first['token']}/event", json={"eventType": "carousel_swipe", "detail": "Cash-out"})
+        self.client.get(f"/d/{second['token']}")
 
         with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
             dry = self.client.post(
@@ -243,8 +251,8 @@ class LoanOfficerAlertTests(unittest.TestCase):
             self.assertTrue(body["dry_run"])
             preview = next(row for row in body["results"] if row.get("html"))
             self.assertIn("HomeWorth daily recap:", preview["subject"])
-            self.assertIn("Rachel Klein", preview["html"])
-            self.assertIn("Daniel Okonkwo", preview["html"])
+            self.assertIn("Amina Brooks", preview["html"])
+            self.assertIn("Noah Feld", preview["html"])
             self.assertIn("Tuned value", preview["html"])
             self.assertIn("Tapped Cash-Out", preview["html"])
             self.assertEqual(self.resend_calls, [])
@@ -253,7 +261,8 @@ class LoanOfficerAlertTests(unittest.TestCase):
             self.assertEqual(sent["sent"], 1)
             self.assertEqual(len(self.resend_calls), 1)
             html = self.resend_calls[0]["kwargs"]["json"]["html"]
-            self.assertIn("Rachel Klein", html)
+            self.assertIn("Amina Brooks", html)
+            self.assertEqual(self.resend_calls[0]["kwargs"]["json"]["to"], ["zalmanchayo@gmail.com"])
             self.assertGreaterEqual(sent["results"][0]["clients"], 2)
 
             again = send_daily_recaps(dry_run=False, day=self._today())
@@ -267,12 +276,17 @@ class LoanOfficerAlertTests(unittest.TestCase):
         self.assertEqual(denied.status_code, 401)
 
     def test_weekly_recap_aggregation_and_duplicate_guard(self):
-        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
-        priya = get_homeowner_by_email(by_scenario("refinance")["email"])
-        self.client.get(f"/d/{rachel['token']}")
-        self.client.post(f"/api/hw/{rachel['token']}/cta", json={"intent": "ask_cashout"})
-        self.client.get(f"/d/{priya['token']}")
-        self.client.post(f"/api/hw/{priya['token']}/event", json={"eventType": "refi_tap", "detail": "Refi"})
+        first = real_homeowner(name="Amina Brooks", email="amina.brooks.live@example.com")
+        second = real_homeowner(
+            name="Priya Raman",
+            email="priya.raman.live@example.com",
+            address="712 79th Street",
+            zip="11209",
+        )
+        self.client.get(f"/d/{first['token']}")
+        self.client.post(f"/api/hw/{first['token']}/cta", json={"intent": "ask_cashout"})
+        self.client.get(f"/d/{second['token']}")
+        self.client.post(f"/api/hw/{second['token']}/event", json={"eventType": "refi_tap", "detail": "Refi"})
 
         with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
             dry = self.client.post(
@@ -284,8 +298,8 @@ class LoanOfficerAlertTests(unittest.TestCase):
             preview = next(row for row in dry.json()["results"] if row.get("html"))
             self.assertIn("HomeWorth weekly recap:", preview["subject"])
             self.assertIn("checked their home value this week", preview["html"])
-            self.assertIn("Rachel Klein", preview["html"])
-            self.assertIn("Priya Shah", preview["html"])
+            self.assertIn("Amina Brooks", preview["html"])
+            self.assertIn("Priya Raman", preview["html"])
             self.assertEqual(self.resend_calls, [])
 
             sent = send_weekly_recaps(dry_run=False, week_ending=self._today())
@@ -333,6 +347,58 @@ class LoanOfficerAlertTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(self.resend_calls[0]["kwargs"]["json"]["to"], ["riley.chen@example.com"])
         self.assertEqual(get_loan_officer_by_email("riley.chen@example.com")["id"], officer["id"])
+
+    def test_demo_profiles_never_send_alerts_or_recaps(self):
+        rachel = get_homeowner_by_email(by_scenario("high_equity_low_rate")["email"])
+        daniel = get_homeowner_by_email(by_scenario("pmi_removal")["email"])
+        priya = get_homeowner_by_email(by_scenario("refinance")["email"])
+        self.assertTrue(rachel["is_demo"])
+        os.environ.pop("HOMEWORTH_LO_ALERTS_DISABLED", None)
+        with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
+            for token in (rachel["token"], daniel["token"], priya["token"]):
+                opened = self.client.get(f"/d/{token}")
+                self.assertEqual(opened.status_code, 200)
+                asked = self.client.post(f"/api/hw/{token}/cta", json={"intent": "ask_question"})
+                self.assertEqual(asked.status_code, 200)
+            forced = maybe_send_instant_alert(rachel, "dashboard_open", force=True)
+            self.assertTrue(forced.get("skipped"))
+            self.assertEqual(forced.get("reason"), "demo_profile")
+            daily = send_daily_recaps(dry_run=False, day=self._today())
+            weekly = send_weekly_recaps(dry_run=False, week_ending=self._today())
+        self.assertEqual(self.resend_calls, [])
+        self.assertEqual(daily["sent"], 0)
+        self.assertEqual(weekly["sent"], 0)
+        self.assertTrue(any(row.get("reason") == "no_activity" for row in daily["results"]))
+        self.assertTrue(any(row.get("reason") == "no_activity" for row in weekly["results"]))
+
+        digest = send_monthly_digest(rachel["id"], dry_run=False)
+        pulse = send_market_pulse(rachel["id"], dry_run=False)
+        intro = send_intro_touch(rachel["id"], dry_run=False)
+        self.assertEqual(digest.get("reason"), "demo_profile")
+        self.assertEqual(pulse.get("reason"), "demo_profile")
+        self.assertEqual(intro.get("reason"), "demo_profile")
+        self.assertEqual(self.resend_calls, [])
+
+    def test_real_client_alert_goes_to_gmail_not_work_email(self):
+        homeowner = real_homeowner()
+        os.environ.pop("HOMEWORTH_LO_ALERTS_DISABLED", None)
+        os.environ.pop("HOMEWORTH_LO_ALERT_EMAIL", None)
+        with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
+            opened = self.client.get(f"/d/{homeowner['token']}")
+            self.assertEqual(opened.status_code, 200)
+        self.assertEqual(len(self.resend_calls), 1)
+        payload = self.resend_calls[0]["kwargs"]["json"]
+        self.assertEqual(payload["to"], ["zalmanchayo@gmail.com"])
+        self.assertNotEqual(payload["to"], ["zchayo@mfmbankers.com"])
+        self.assertIn("Amina Brooks is looking at their home value", payload["subject"])
+
+        os.environ["HOMEWORTH_LO_ALERT_EMAIL"] = "alerts.override@example.com"
+        self.resend_calls.clear()
+        with patch("homeworth.providers.resend_email.httpx.post", side_effect=self._fake_resend):
+            asked = self.client.post(f"/api/hw/{homeowner['token']}/cta", json={"intent": "ask_question"})
+            self.assertEqual(asked.status_code, 200)
+        self.assertEqual(self.resend_calls[0]["kwargs"]["json"]["to"], ["alerts.override@example.com"])
+        os.environ.pop("HOMEWORTH_LO_ALERT_EMAIL", None)
 
 
 if __name__ == "__main__":

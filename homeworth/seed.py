@@ -318,6 +318,23 @@ def full_name(homeowner: dict) -> str:
     return f"{homeowner['first_name']} {homeowner['last_name']}"
 
 
+DEMO_TOKENS = frozenset(row["token"] for row in HOMEOWNERS)
+DEMO_EMAILS = frozenset(str(row["email"]).strip().lower() for row in HOMEOWNERS)
+DEMO_PROPERTY_KEYS = frozenset(row["property_key"] for row in HOMEOWNERS)
+
+
+def is_demo_homeowner(homeowner: dict | None) -> bool:
+    """True for seeded sample profiles such as Rachel Klein, Daniel Okonkwo, and Priya Shah."""
+    if not homeowner:
+        return False
+    if homeowner.get("is_demo") in (True, 1, "1"):
+        return True
+    token = str(homeowner.get("token") or "").strip()
+    email = str(homeowner.get("email") or "").strip().lower()
+    property_key = str(homeowner.get("property_key") or "").strip()
+    return token in DEMO_TOKENS or email in DEMO_EMAILS or property_key in DEMO_PROPERTY_KEYS
+
+
 def get_homeowner(token: str) -> dict | None:
     try:
         from .store import get_homeowner_record
