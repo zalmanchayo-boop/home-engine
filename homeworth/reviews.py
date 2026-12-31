@@ -102,6 +102,8 @@ def homepage_html(raw_html: str) -> str:
         f"{proof_strip_html(compact_home=True)}\n{homepage_discover_html()}\n<footer>",
         1,
     )
+    if "/hw-static/visitor.js" not in html:
+        html = html.replace("</body>", '<script src="/hw-static/visitor.js" defer></script>\n</body>', 1)
     return html
 
 

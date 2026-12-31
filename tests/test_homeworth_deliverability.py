@@ -188,7 +188,7 @@ class DeliverabilityTests(unittest.TestCase):
             self.assertTrue(alert.get("ok"))
             lo_payload = self._payload()
             self.assertTrue(str(lo_payload.get("text") or "").strip())
-            self.assertEqual(lo_payload["to"], ["zalmanchayo@gmail.com"])
+            self.assertEqual(lo_payload["to"], ["zalman@wecanlendit.com"])
 
     def test_default_reply_to_avoids_cross_domain_mismatch(self):
         homeowner = real_homeowner(email="daniel.live@example.com", name="Daniel Live")

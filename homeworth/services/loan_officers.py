@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from ..brand import BRAND
-from ..config import LEGACY_LO_CONTACT_EMAIL, lo_alert_email
+from ..config import LEGACY_LO_CONTACT_EMAIL, PREVIOUS_LO_ALERT_EMAIL, lo_alert_email
 from ..store import (
     default_loan_officer,
     get_loan_officer,
@@ -199,7 +199,8 @@ def alert_recipient_for_officer(officer: dict[str, Any] | None) -> str:
         "",
         LEGACY_LO_CONTACT_EMAIL.lower(),
         configured.lower(),
-        "zalmanchayo@gmail.com",
+        PREVIOUS_LO_ALERT_EMAIL.lower(),
+        "zalman@wecanlendit.com",
     }
     if is_default or lowered in remappable:
         if is_default and email and lowered not in remappable:
