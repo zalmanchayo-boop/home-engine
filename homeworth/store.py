@@ -286,6 +286,18 @@ def init_db(path: str | Path) -> None:
                 ON hw_avm_snapshots(property_key, snapshot_month);
             CREATE INDEX IF NOT EXISTS idx_market_pulse_sends_month
                 ON market_pulse_sends(year_month, token);
+            CREATE TABLE IF NOT EXISTS hw_visitor_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                path TEXT,
+                action TEXT,
+                status TEXT NOT NULL,
+                detail TEXT,
+                provider_id TEXT,
+                ts REAL NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_hw_visitor_alerts_session
+                ON hw_visitor_alerts(session_id, ts DESC);
             """
         )
         _ensure_column(con, "hw_engagement", "synced", "INTEGER NOT NULL DEFAULT 0")
@@ -1628,6 +1640,65 @@ def last_instant_alert(loan_officer_id: int, homeowner_id: int) -> dict[str, Any
     }
 
 
+def record_visitor_alert(
+    *,
+    session_id: str,
+    status: str,
+    path: str | None = None,
+    action: str | None = None,
+    detail: str | None = None,
+    provider_id: str | None = None,
+) -> int:
+    con = _connect()
+    try:
+        cur = con.execute(
+            """
+            INSERT INTO hw_visitor_alerts (session_id, path, action, status, detail, provider_id, ts)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                str(session_id or "")[:80],
+                (path or "")[:240] or None,
+                (action or "")[:80] or None,
+                status,
+                (detail or "")[:240] or None,
+                provider_id,
+                time.time(),
+            ),
+        )
+        con.commit()
+        return int(cur.lastrowid)
+    finally:
+        con.close()
+
+
+def last_visitor_alert(session_id: str) -> dict[str, Any] | None:
+    if not session_id:
+        return None
+    con = _connect()
+    try:
+        row = con.execute(
+            """
+            SELECT * FROM hw_visitor_alerts
+            WHERE session_id = ? AND status = 'sent'
+            ORDER BY id DESC LIMIT 1
+            """,
+            (str(session_id)[:80],),
+        ).fetchone()
+    finally:
+        con.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "session_id": row["session_id"],
+        "path": row["path"],
+        "action": row["action"],
+        "status": row["status"],
+        "ts": row["ts"],
+    }
+
+
 def _backfill_opted_in() -> None:
     """Existing homeowners with a dashboard already count as opted in."""
     con = _connect()
@@ -2527,6 +2598,7 @@ def reset_tables() -> None:
         con.execute("DELETE FROM email_webhook_log")
         con.execute("DELETE FROM hw_avm_snapshots")
         con.execute("DELETE FROM market_pulse_sends")
+        con.execute("DELETE FROM hw_visitor_alerts")
         con.execute(
             """
             UPDATE hw_homeowners

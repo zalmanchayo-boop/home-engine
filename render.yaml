@@ -41,7 +41,9 @@ services:
       - key: LO_INSTANT_ALERT_COOLDOWN_MINUTES
         value: "15"
       - key: HOMEWORTH_LO_ALERT_EMAIL
-        sync: false  # LO alerts/recaps; code default is zalmanchayo@gmail.com
+        sync: false  # LO alerts/recaps and visitor interaction emails; code default is zalman@wecanlendit.com
+      - key: VISITOR_ALERT_COOLDOWN_MINUTES
+        value: "20"
       - key: HOMEWORTH_AUTO_SCHEDULER
         value: "true"
       - key: RESEND_WEBHOOK_SECRET

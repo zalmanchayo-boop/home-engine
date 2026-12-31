@@ -143,6 +143,7 @@ def _seo_document(
 </head>
 <body>
 {body}
+<script src="/hw-static/visitor.js" defer></script>
 </body>
 </html>"""
 

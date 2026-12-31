@@ -68,7 +68,8 @@ def _equal_housing() -> str:
 
 def document(title: str, body: str, *, scripts: tuple[str, ...] = (), extra_head: str = "") -> str:
     fonts = BRAND["fonts"]
-    script_tags = "\n".join(f'<script src="/hw-static/{esc(name)}" defer></script>' for name in scripts)
+    page_scripts = scripts if "admin.js" in scripts or "visitor.js" in scripts else scripts + ("visitor.js",)
+    script_tags = "\n".join(f'<script src="/hw-static/{esc(name)}" defer></script>' for name in page_scripts)
     return f"""<!doctype html>
 <html lang="en">
 <head>

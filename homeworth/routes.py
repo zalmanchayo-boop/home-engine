@@ -1,6 +1,7 @@
 """HomeWorth routes. Email previews never call the valuation provider."""
 from __future__ import annotations
 
+import json
 import re
 import time
 from datetime import date
@@ -38,6 +39,7 @@ from .services.dashboard import (
     topic_for_cta,
 )
 from .services.lo_alerts import schedule_instant_alert
+from .services.visitor_alerts import schedule_visitor_alert
 from .services.loan_officers import officer_for_homeowner
 from .services.market import zip_pulse
 from .services.optin import complete_optin
@@ -104,7 +106,7 @@ UI_EVENTS = {
     "refi_tap",
     "market_pulse",
 }
-STATIC_JS = {"dashboard.js", "hub.js", "admin.js", "start.js"}
+STATIC_JS = {"dashboard.js", "hub.js", "admin.js", "start.js", "visitor.js"}
 
 
 def _provider():
@@ -409,6 +411,20 @@ async def start_parse(file: UploadFile = File(...), token: str | None = Form(Non
             parsed.setdefault("email", homeowner.get("email"))
             parsed.setdefault("name", f"{homeowner.get('first_name', '')} {homeowner.get('last_name', '')}".strip())
     return parsed
+
+
+@router.post("/api/homeworth/visitor-interaction")
+async def visitor_interaction(request: Request):
+    """Record a real browser interaction and email Zalman. Page loads never call this."""
+    try:
+        raw = (await request.body()).decode("utf-8", "ignore")
+        body = json.loads(raw) if raw else {}
+    except Exception:
+        body = {}
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "invalid_body"}, status_code=400)
+    schedule_visitor_alert(body, user_agent=request.headers.get("user-agent", ""))
+    return {"ok": True}
 
 
 @router.post("/api/hw/start/complete")

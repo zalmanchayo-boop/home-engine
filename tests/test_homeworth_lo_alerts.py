@@ -262,7 +262,7 @@ class LoanOfficerAlertTests(unittest.TestCase):
             self.assertEqual(len(self.resend_calls), 1)
             html = self.resend_calls[0]["kwargs"]["json"]["html"]
             self.assertIn("Amina Brooks", html)
-            self.assertEqual(self.resend_calls[0]["kwargs"]["json"]["to"], ["zalmanchayo@gmail.com"])
+            self.assertEqual(self.resend_calls[0]["kwargs"]["json"]["to"], ["zalman@wecanlendit.com"])
             self.assertGreaterEqual(sent["results"][0]["clients"], 2)
 
             again = send_daily_recaps(dry_run=False, day=self._today())
@@ -379,7 +379,7 @@ class LoanOfficerAlertTests(unittest.TestCase):
         self.assertEqual(intro.get("reason"), "demo_profile")
         self.assertEqual(self.resend_calls, [])
 
-    def test_real_client_alert_goes_to_gmail_not_work_email(self):
+    def test_real_client_alert_goes_to_weekend_london_not_work_email(self):
         homeowner = real_homeowner()
         os.environ.pop("HOMEWORTH_LO_ALERTS_DISABLED", None)
         os.environ.pop("HOMEWORTH_LO_ALERT_EMAIL", None)
@@ -388,8 +388,9 @@ class LoanOfficerAlertTests(unittest.TestCase):
             self.assertEqual(opened.status_code, 200)
         self.assertEqual(len(self.resend_calls), 1)
         payload = self.resend_calls[0]["kwargs"]["json"]
-        self.assertEqual(payload["to"], ["zalmanchayo@gmail.com"])
+        self.assertEqual(payload["to"], ["zalman@wecanlendit.com"])
         self.assertNotEqual(payload["to"], ["zchayo@mfmbankers.com"])
+        self.assertNotEqual(payload["to"], ["zalmanchayo@gmail.com"])
         self.assertIn("Amina Brooks is looking at their home value", payload["subject"])
 
         os.environ["HOMEWORTH_LO_ALERT_EMAIL"] = "alerts.override@example.com"

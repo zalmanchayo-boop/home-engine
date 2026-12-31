@@ -105,8 +105,17 @@ def instant_alert_cooldown_minutes() -> int:
         return 15
 
 
+def visitor_alert_cooldown_minutes() -> int:
+    raw = env("VISITOR_ALERT_COOLDOWN_MINUTES", "20")
+    try:
+        return max(int(raw), 0)
+    except ValueError:
+        return 20
+
+
 LEGACY_LO_CONTACT_EMAIL = "zchayo@mfmbankers.com"
-DEFAULT_LO_ALERT_EMAIL = "zalmanchayo@gmail.com"
+PREVIOUS_LO_ALERT_EMAIL = "zalmanchayo@gmail.com"
+DEFAULT_LO_ALERT_EMAIL = "zalman@wecanlendit.com"
 
 
 def lo_alert_email() -> str:
