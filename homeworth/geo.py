@@ -35,18 +35,18 @@ SAME_AS: list[str] = [
 
 HUB = {
     "path": "/brooklyn",
-    "title": "Brooklyn Home Equity Lenders, HELOC & Apartment Loans | HomeWorth",
+    "title": "Brooklyn Apartment Loans & Neighborhood Mortgage Guides | HomeWorth",
     "description": (
-        "Home equity lenders in Brooklyn, NY, plus Brooklyn apartment, multi-family, and condo "
-        "loan context, HELOC hubs, DSCR rental loans, self-employed mortgages, and neighborhood guides."
+        "Brooklyn apartment, multi-family, and condo loan context, plus neighborhood guides "
+        "and links to HELOC, DSCR, self-employed, and investment-property product hubs."
     ),
-    "h1": "Brooklyn home equity lenders, mortgage programs, and neighborhood guides",
+    "h1": "Brooklyn neighborhood guides, apartment loans, and local mortgage programs",
     "eyebrow": "Brooklyn · HomeWorth",
     "intro": [
-        "Brooklyn housing is not one market, and the loan question is not one product. Start "
-        "with a loan-type hub for a ",
-        a("Brooklyn HELOC", "/brooklyn/heloc"),
-        ", a ",
+        "Brooklyn housing is not one market, and the loan question is not one product. Owners "
+        "comparing ",
+        a("Brooklyn home equity lenders", "/brooklyn/heloc"),
+        " can start on the HELOC hub. Other loan-type hubs cover a ",
         a("DSCR rental loan", "/brooklyn/dscr-loans"),
         ", a ",
         a("self-employed or bank-statement mortgage", "/brooklyn/self-employed-mortgages"),
@@ -71,24 +71,20 @@ HUB = {
         a("guides", "/guides"),
         ", and regional coverage is on the ",
         a("markets", "/markets"),
-        " hub. Owners comparing home equity lenders in Brooklyn, NY, or Brooklyn apartment "
-        "loans on a multi-family or condo, can start with the product hub that matches occupancy "
-        "and building type.",
+        " hub. Brooklyn apartment loans on a multi-family or condo, and home equity lenders "
+        "in Brooklyn, NY, still depend on occupancy and building type.",
     ],
     "sections": [
         {
             "h2": "Home equity lenders in Brooklyn, NY",
             "body": [
                 (
-                    [
-                        "Home equity lenders in Brooklyn, NY typically review remaining equity, "
-                        "combined loan-to-value, occupancy, credit, and whether the owner wants "
-                        "to keep an existing first mortgage. A ",
-                        a("Brooklyn HELOC", "/brooklyn/heloc"),
-                        " is the revolving second-lien structure usually discussed for that "
-                        "goal. A cash-out refinance replaces the first loan. Product fit depends "
-                        "on the house, the current liens, and the borrower.",
-                    ]
+                    "Home equity lenders in Brooklyn, NY typically review remaining equity, "
+                    "combined loan-to-value, occupancy, credit, and whether the owner wants "
+                    "to keep an existing first mortgage. The Brooklyn HELOC hub is the "
+                    "revolving second-lien page for that goal. A cash-out refinance replaces "
+                    "the first loan. Product fit depends on the house, the current liens, "
+                    "and the borrower."
                 ),
             ],
         },
@@ -157,9 +153,9 @@ PAGES: dict[str, dict] = {
                 [
                     "Crown Heights and Prospect Lefferts Gardens still hold a large share of 1–4 family "
                     "limestones, brownstones, and townhouses. Many of those owners already have a first "
-                    "mortgage they do not want to disturb. A ",
-                    a("Brooklyn HELOC", "/brooklyn/heloc"),
-                    " is a second-lien line: it can sit "
+                    "mortgage they do not want to disturb. ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
+                    " are typically a second-lien product: the line can sit "
                     "behind the existing loan so the first-mortgage rate and remaining term stay as they are, "
                     "subject to eligibility.",
                 ]
@@ -400,9 +396,9 @@ PAGES: dict[str, dict] = {
                     " reviews can look at deposits and business cash flow instead of relying only "
                     "on W-2s or tax-return net income. Traditional full-doc loans are still an option "
                     "when the returns already support the request. A revolving line can also be reviewed "
-                    "on the ",
-                    a("Brooklyn HELOC", "/brooklyn/heloc"),
-                    " hub, and the wider ",
+                    "with ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
+                    ", and the wider ",
                     a("Brooklyn", "/brooklyn"),
                     " set covers nearby neighborhoods.",
                 ]
@@ -627,7 +623,10 @@ PAGES: dict[str, dict] = {
                     a("Williamsburg", "/brooklyn/williamsburg-investment-property-heloc"),
                     " and ",
                     a("Bed-Stuy", "/brooklyn/bed-stuy-brownstone-heloc"),
-                    " rentals raise similar investor questions, and the ",
+                    " rentals raise similar investor questions. An owner-occupied Slope house "
+                    "that wants a revolving line can also review ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
+                    ", and the ",
                     a("Brooklyn", "/brooklyn"),
                     " hub collects the neighborhood set.",
                 ]
@@ -849,9 +848,9 @@ PAGES: dict[str, dict] = {
                     ": a line that can sit behind "
                     "the existing investor loan so equity can be used without replacing that mortgage, "
                     "where eligible. ",
-                    a("Vacant investment", "/guides/investment-property-heloc-vacant-or-rented"),
-                    " properties may be considered where the program "
-                    "allows them. ",
+                    a("Non-owner-occupied HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    " rules for vacant or rented homes are covered in the investment-property "
+                    "guide. ",
                     a("DSCR", "/brooklyn/dscr-loans"),
                     " financing is the companion path when the investor needs a new "
                     "or replacement rental mortgage qualified on property cash flow rather than a "
@@ -859,7 +858,9 @@ PAGES: dict[str, dict] = {
                     a("Park Slope", "/brooklyn/park-slope-dscr-loans"),
                     " and ",
                     a("Bed-Stuy", "/brooklyn/bed-stuy-brownstone-heloc"),
-                    " cover nearby rental stock, and the ",
+                    " cover nearby rental stock. A primary-residence line can be reviewed with ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
+                    ", and the ",
                     a("Brooklyn", "/brooklyn"),
                     " hub links the rest of the neighborhood set.",
                 ]
@@ -1073,9 +1074,9 @@ PAGES: dict[str, dict] = {
             (
                 [
                     "This page does not pick a winner in advance. It compares three tools Bed-Stuy "
-                    "owners actually ask about: a ",
-                    a("Brooklyn HELOC", "/brooklyn/heloc"),
-                    " that can leave the first mortgage in place, "
+                    "owners actually ask about: ",
+                    a("Brooklyn home equity lenders", "/brooklyn/heloc"),
+                    " reviewing a HELOC that can leave the first mortgage in place, "
                     "a fixed-rate home equity loan, and a ",
                     a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
                     " that replaces the first "
@@ -1306,7 +1307,7 @@ PAGES: dict[str, dict] = {
                     a("Williamsburg", "/brooklyn/williamsburg-investment-property-heloc"),
                     " condo. "
                     "Owners here ask about second mortgages and ",
-                    a("HELOCs", "/brooklyn/heloc"),
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
                     ". Buyers ask about purchase "
                     "and refinance structures when income is non-traditional or when an automated "
                     "underwriting system does not approve a file that still has a coherent story. "
@@ -1520,18 +1521,18 @@ SERVICE_HUBS: dict[str, dict] = {
             "mortgage, including automated valuation options, interest-only draw periods, lines "
             "up to $750,000, self-employed reviews, and investment-property HELOCs where eligible."
         ),
-        "title": "Brooklyn Home Equity Lenders & HELOC | HomeWorth",
+        "title": "Home Equity Lenders in Brooklyn, NY | Brooklyn HELOC | HomeWorth",
         "description": (
-            "Home equity lenders in Brooklyn, NY reviewing HELOC options for 1–4 family owners: "
-            "second-lien lines that can leave a first mortgage in place, automated valuation where "
-            "eligible, interest-only draw periods, lines up to $750,000, self-employed documentation, "
-            "and investment-property HELOCs."
+            "Home equity lenders in Brooklyn, NY and Brooklyn home equity line of credit options "
+            "for 1–4 family owners: second-lien lines that can leave a first mortgage in place, "
+            "automated valuation where eligible, interest-only draw periods, lines up to $750,000, "
+            "self-employed documentation, and investment-property HELOCs."
         ),
-        "h1": "Brooklyn HELOCs and home equity lenders that can leave the first mortgage in place",
+        "h1": "Home equity lenders in Brooklyn, NY and Brooklyn home equity line of credit options",
         "eyebrow": "Brooklyn HELOC · HomeWorth",
-        "kicker": "Loan-type hub: revolving home equity, not a refinance",
+        "kicker": "Brooklyn home equity line of credit · revolving home equity, not a refinance",
         "hero_lead": (
-            "Home equity lenders in Brooklyn, NY review HELOC options for homeowners and investors who want to tap equity without replacing the first mortgage."
+            "Home equity lenders in Brooklyn, NY review a Brooklyn home equity line of credit for homeowners and investors who want to tap equity without replacing the first mortgage."
         ),
         "glance": {
             "place": "Brooklyn neighborhoods, NYC boroughs, and NY / NJ / CT / FL files where licensed",
@@ -1541,7 +1542,9 @@ SERVICE_HUBS: dict[str, dict] = {
         "intro": [
             (
                 "Home equity lenders in Brooklyn, NY usually start with remaining equity behind the "
-                "current loan. A home equity line of credit is typically a second lien. For a Brooklyn "
+                "current loan. A Brooklyn home equity line of credit is typically a second lien. "
+                "New York City home equity line of credit reviews use the same first facts: occupancy, "
+                "combined loan-to-value, and whether the first mortgage should stay. For a Brooklyn "
                 "owner who already has a first mortgage, the HELOC conversation is about combined "
                 "loan-to-value, occupancy, and whether a revolving line fits the cash need. "
                 "The first-mortgage rate and remaining term can stay as they are when the file meets "
@@ -1581,13 +1584,15 @@ SERVICE_HUBS: dict[str, dict] = {
                 "body": [
                     (
                         "People comparing home equity lenders in Brooklyn, NY are usually "
-                        "asking whether a HELOC, a closed-end second mortgage, or a cash-out "
-                        "refinance fits the house and the current first loan. This hub stays "
-                        "on the HELOC path: a revolving second lien that can leave the first "
-                        "mortgage in place when combined loan-to-value, occupancy, credit, and "
-                        "property type meet program rules. Apartment, condo, and 1–4 family "
-                        "files are reviewed on their own building facts. Eligibility is decided "
-                        "on the full file, not on a product name alone."
+                        "asking whether a Brooklyn home equity line of credit, a closed-end "
+                        "second mortgage, or a cash-out refinance fits the house and the current "
+                        "first loan. This hub stays on the HELOC path: a revolving second lien "
+                        "that can leave the first mortgage in place when combined loan-to-value, "
+                        "occupancy, credit, and property type meet program rules. New York City "
+                        "home equity line of credit files outside Brooklyn can still start here "
+                        "when the question is a second lien rather than a refinance. Apartment, "
+                        "condo, and 1–4 family files are reviewed on their own building facts. "
+                        "Eligibility is decided on the full file, not on a product name alone."
                     ),
                 ],
             },
@@ -1814,8 +1819,8 @@ SERVICE_HUBS: dict[str, dict] = {
                     a("Brooklyn", "/brooklyn"),
                     " hub also links ",
                     a("Crown Heights", "/brooklyn/crown-heights-heloc"),
-                    " and a ",
-                    a("Brooklyn HELOC", "/brooklyn/heloc"),
+                    " and ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
                     " when the first mortgage should stay.",
                 ]
             ),
@@ -2014,9 +2019,9 @@ SERVICE_HUBS: dict[str, dict] = {
                     " reviews can look at deposits and business cash flow instead of relying only on W-2s "
                     "or tax-return net income. Traditional full-doc loans remain an option when the "
                     "returns already support the request. The Borough Park neighborhood guide covers "
-                    "local property types in more detail. A revolving line can also be reviewed on the ",
-                    a("Brooklyn HELOC", "/brooklyn/heloc"),
-                    " hub, with the rest of the ",
+                    "local property types in more detail. A revolving line can also be reviewed with ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
+                    ", with the rest of the ",
                     a("Brooklyn", "/brooklyn"),
                     " set nearby.",
                 ]
@@ -2205,15 +2210,15 @@ SERVICE_HUBS: dict[str, dict] = {
             ),
             (
                 [
-                    a("Vacant investment", "/guides/investment-property-heloc-vacant-or-rented"),
-                    " properties may be considered where the program allows them. Condo "
+                    a("Non-owner-occupied investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    " rules cover vacant or rented homes in New York, New Jersey, and Florida. Condo "
                     "HELOC rules can be tighter than 1–4 family rules. ",
                     a("DSCR", "/brooklyn/dscr-loans"),
                     " financing is the companion "
                     "path when the investor needs a new or replacement rental mortgage qualified on "
                     "property cash flow rather than a second-lien line. Primary-residence ",
-                    a("Brooklyn HELOC", "/brooklyn/heloc"),
-                    " rules should not be assumed on a rental. ",
+                    a("Brooklyn HELOC options", "/brooklyn/heloc"),
+                    " should not be assumed on a rental. ",
                     a("East Flatbush", "/brooklyn/east-flatbush-home-equity"),
                     " and the ",
                     a("Brooklyn", "/brooklyn"),
