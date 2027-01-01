@@ -8,7 +8,7 @@ from __future__ import annotations
 from .richtext import a
 
 SITE = "https://myhomeequitynow.com"
-OFFICE_STREET = "332 New York Ave"
+OFFICE_STREET = "760 Montgomery St"
 OFFICE_CITY = "Brooklyn"
 OFFICE_REGION = "NY"
 OFFICE_POSTAL = "11213"
@@ -117,7 +117,7 @@ HUB = {
         "Then open the neighborhood cluster that matches the house, ZIP codes, and local housing stock."
     ),
     "office_note": (
-        "Zalman Chayo works from 332 New York Ave, Brooklyn, NY 11213. Conversations can start "
+        "Zalman Chayo works from 760 Montgomery St, Brooklyn, NY 11213. Conversations can start "
         "on HomeWorth or by phone. Financing options and terms depend on borrower and property eligibility."
     ),
 }
@@ -161,7 +161,7 @@ PAGES: dict[str, dict] = {
                 ]
             ),
             (
-                "This office is on New York Avenue in 11213, so the conversation is local: unit mix, "
+                "This office is on Montgomery Street in 11213, so the conversation is local: unit mix, "
                 "whether the house is owner-occupied or held as a rental, and whether the equity is "
                 "meant for a renovation, a growing household, or capital for another property. "
                 "Revolving lines up to $750,000 may be available where eligible. Interest-only payment "
