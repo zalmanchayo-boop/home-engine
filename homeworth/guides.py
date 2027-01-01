@@ -24,19 +24,22 @@ GUIDES_HUB = {
         a("bank-statement and Non-QM mortgages", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
         ", ",
         a("HELOC vs. cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
-        ", or an ",
-        a("investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
-        " for a vacant or rented home. Brooklyn product hubs sit under ",
+        ", or a ",
+        a("non-owner-occupied investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+        " for a vacant or rented home in New York, New Jersey, or Florida. A ",
+        a("New York City home equity line of credit", "/brooklyn/heloc"),
+        " review, including Brooklyn home equity lenders and Brooklyn HELOC options, "
+        "starts on the Brooklyn HELOC hub. Other Brooklyn product hubs sit under ",
         a("Brooklyn", "/brooklyn"),
-        ", including the ",
-        a("Brooklyn HELOC", "/brooklyn/heloc"),
-        ", ",
+        ": ",
         a("Brooklyn DSCR loans", "/brooklyn/dscr-loans"),
         ", ",
         a("self-employed mortgages", "/brooklyn/self-employed-mortgages"),
         ", and ",
         a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
-        " pages. Regional context is on the ",
+        " pages. ",
+        a("Long Island home equity", "/markets/nassau-county-long-island-ny"),
+        " and HELOC questions are on the Nassau County market page. Regional context is on the ",
         a("markets", "/markets"),
         " hub. Programs, rates, and eligibility vary by borrower and property.",
     ],
@@ -559,8 +562,8 @@ GUIDES: dict[str, dict] = {
                         [
                             a("Borough Park", "/brooklyn/borough-park-self-employed-mortgage"),
                             " and Midwood owners, ",
-                            a("Queens", "/markets/queens-ny"),
-                            " business owners, ",
+                            a("Queens self-employed and 1099 Non-QM mortgages", "/markets/queens-ny"),
+                            ", ",
                             a("Nassau County", "/markets/nassau-county-long-island-ny"),
                             " households, and self-employed buyers in ",
                             a("Northern New Jersey", "/markets/northern-new-jersey"),
@@ -752,8 +755,9 @@ GUIDES: dict[str, dict] = {
                             a("Crown Heights", "/brooklyn/crown-heights-heloc"),
                             " and Brooklyn HELOC "
                             "pages stay focused on leaving the first mortgage in place. Related ",
-                            a("Queens", "/markets/queens-ny"),
-                            " owners often ask the same keep-or-replace question.",
+                            a("Queens cash-out HELOC options", "/markets/queens-ny"),
+                            " cover the same keep-or-replace question on Flushing, Astoria, and "
+                            "other Queens houses.",
                         ]
                     ),
                 ],
@@ -852,26 +856,29 @@ GUIDES: dict[str, dict] = {
         "path": "/guides/investment-property-heloc-vacant-or-rented",
         "nav_label": "Investment property HELOC",
         "hub_blurb": (
-            "Accessing equity on investment properties, including rented or vacant homes, "
-            "without automatically replacing the investor first mortgage."
+            "Non-owner-occupied and investment property HELOCs on rented or vacant homes "
+            "in New York, New Jersey, and Florida, without automatically replacing the "
+            "investor first mortgage."
         ),
-        "title": "Non-Owner-Occupied & Florida Investment Property HELOC | HomeWorth",
+        "title": "Non-Owner-Occupied Investment Property HELOC | NY, NJ & FL | HomeWorth",
         "description": (
-            "How a non-owner-occupied HELOC can work on rented or vacant investment homes, "
-            "including Florida investment property HELOCs, 1–4 unit rentals, lines up to "
-            "$750,000 where eligible, and virtual or automated appraisal options."
+            "How a non-owner-occupied HELOC and investment property HELOC can work on rented "
+            "or vacant homes in New York, New Jersey, and Florida, including 1–4 unit rentals, "
+            "lines up to $750,000 where eligible, and virtual or automated appraisal options."
         ),
-        "h1": "Accessing equity on investment properties, including rented or vacant homes",
+        "h1": "Non-owner-occupied and investment property HELOCs on vacant or rented homes",
         "eyebrow": "Investment property HELOC",
-        "kicker": "Non-owner-occupied, rented, vacant, and Florida investor equity",
+        "kicker": "Non-owner-occupied HELOC · rented or vacant · NY, NJ, and Florida",
         "answer": (
             [
-                "An investment-property HELOC is a non-owner-occupied home equity line reviewed on "
-                "a house, condo, or 1–4 family building, including homes that are rented or vacant. "
+                "A non-owner-occupied HELOC, also searched as a HELOC on a non-owner-occupied "
+                "or investment property, is a home equity line reviewed on a house, condo, or "
+                "1–4 family building the borrower does not occupy as a primary residence, "
+                "including homes that are rented or vacant in New York, New Jersey, and Florida. "
                 "Where eligible, the line can sit behind an existing investor first mortgage so "
                 "equity is accessed without automatically replacing that first loan. Florida "
-                "investment property HELOCs may be reviewed where licensed. Brooklyn and NYC "
-                "files can also start on the ",
+                "investment property HELOCs and investor HELOC files may be reviewed where licensed. "
+                "Brooklyn and NYC rental files can also start on the ",
                 a("investment-property HELOC", "/brooklyn/investment-property-heloc"),
                 " hub. Occupancy, "
                 "lease status, reserves, valuation, and eligibility vary by borrower and property.",

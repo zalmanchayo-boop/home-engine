@@ -17,17 +17,18 @@ MARKETS_HUB = {
         "Start with a ",
         a("Brooklyn", "/brooklyn"),
         " neighborhood or loan-type page, or open a regional guide for ",
-        a("Queens", "/markets/queens-ny"),
+        a("Queens home loans in Flushing and Astoria", "/markets/queens-ny"),
         ", ",
-        a("Nassau County and Long Island", "/markets/nassau-county-long-island-ny"),
+        a("Long Island home equity and HELOC options", "/markets/nassau-county-long-island-ny"),
         ", ",
         a("Northern New Jersey", "/markets/northern-new-jersey"),
         ", ",
         a("South Florida", "/markets/south-florida"),
         ", or ",
         a("Central Florida", "/markets/central-florida"),
-        ". Queens coverage includes Flushing and Astoria home loan, refinance, and HELOC "
-        "questions for 1–4 unit homes, co-ops, and condos. Each page is written for that "
+        ". Queens coverage includes Flushing and Astoria mortgage financing, Queens apartment "
+        "loans, cash-out HELOC options, and self-employed or 1099 Non-QM reviews for 1–4 unit "
+        "homes, co-ops, and condos. Each page is written for that "
         "market's housing and financing questions. Product explainers are in the ",
         a("guides", "/guides"),
         ". Programs, rates, and eligibility vary by borrower and property.",
@@ -51,10 +52,9 @@ MARKETS_HUB = {
                         "same first facts: whether the property is a two-family or small "
                         "apartment house, a condo, or a co-op, and whether the owner lives "
                         "there. Neighborhood detail for Flushing, Astoria, and the rest of "
-                        "the borough is on the ",
-                        a("Queens", "/markets/queens-ny"),
-                        " market page. There is no single loan that fits every Flushing or "
-                        "Astoria file. Eligibility depends on the borrower and the property.",
+                        "the borough is on the Queens market page. There is no single loan "
+                        "that fits every Flushing or Astoria file. Eligibility depends on "
+                        "the borrower and the property.",
                     ]
                 ),
             ],
@@ -114,22 +114,22 @@ MARKETS: dict[str, dict] = {
         "path": "/markets/queens-ny",
         "nav_label": "Queens, NY",
         "hub_blurb": (
-            "Home equity and mortgage context for Flushing, Astoria, Forest Hills, Long "
-            "Island City, Kew Gardens, and Bayside."
+            "Queens home loans, apartment loans, cash-out HELOC options, and 1099 Non-QM "
+            "reviews for Flushing, Astoria, Forest Hills, Long Island City, Kew Gardens, and Bayside."
         ),
-        "title": "Queens NY Home Loans, HELOC & Mortgage Guide | HomeWorth",
+        "title": "Queens Home Loans, Apartment Loans & Cash-Out HELOC | HomeWorth",
         "description": (
-            "Queens home loan, refinance, and HELOC context for Flushing, Astoria, Forest "
-            "Hills, Long Island City, Kew Gardens, and Bayside, including 1–4 unit homes, "
-            "co-ops, condos, and self-employed or investor reviews."
+            "Queens home loan, apartment loan, cash-out HELOC, and mortgage context for "
+            "Flushing, Astoria, Forest Hills, Long Island City, Kew Gardens, and Bayside, "
+            "including 1–4 unit homes, co-ops, condos, and self-employed or 1099 Non-QM reviews."
         ),
-        "h1": "Queens home equity and mortgage context for Flushing, Astoria, and Bayside",
+        "h1": "Queens home loans, apartment financing, and HELOC options in Flushing and Astoria",
         "eyebrow": "Queens, NY · HomeWorth",
-        "kicker": "Flushing · Astoria · Forest Hills · Long Island City · Kew Gardens · Bayside",
+        "kicker": "Flushing · Astoria · apartment loans · cash-out HELOC · 1099 Non-QM",
         "hero_lead": (
-            "Queens housing runs from Flushing and Astoria 1–4 unit homes and condos to "
-            "Forest Hills co-ops and Bayside one-family houses, so the equity question "
-            "depends on the building as much as the borough."
+            "Queens housing runs from Flushing and Astoria 1–4 unit homes, apartment buildings, "
+            "and condos to Forest Hills co-ops and Bayside one-family houses, so a home loan, "
+            "cash-out HELOC, or 1099 Non-QM review depends on the building as much as the borough."
         ),
         "glance": {
             "place": "Flushing, Astoria, Forest Hills, Long Island City, Kew Gardens, Bayside",
@@ -142,9 +142,10 @@ MARKETS: dict[str, dict] = {
                 "co-ops, and small apartment buildings. Astoria still has brick two-families "
                 "and small apartment houses. Long Island City is heavier on condos and newer "
                 "multifamily. Forest Hills and Kew Gardens mix co-ops, condos, and houses. "
-                "Bayside is more one-family suburban stock inside the city line. A HELOC, a "
-                "refinance, a DSCR rental loan, or a bank-statement mortgage has to match "
-                "that building, the occupancy, and any co-op or condo rules."
+                "Bayside is more one-family suburban stock inside the city line. A Flushing "
+                "or Astoria mortgage, a Queens apartment loan, a cash-out HELOC, a DSCR "
+                "rental loan, or a self-employed 1099 Non-QM mortgage has to match that "
+                "building, the occupancy, and any co-op or condo rules."
             ),
             (
                 [
@@ -160,7 +161,7 @@ MARKETS: dict[str, dict] = {
                     " instead. ",
                     a("Self-employed", "/guides/self-employed-heloc-brooklyn-ny"),
                     " owners whose deposits do not match a W-2 may ask about ",
-                    a("bank-statement", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
+                    a("bank-statement and 1099 Non-QM", "/guides/bank-statement-non-qm-mortgages-ny-nj-fl"),
                     " documentation. Nearby ",
                     a("Brooklyn", "/brooklyn"),
                     " and ",
@@ -191,6 +192,48 @@ MARKETS: dict[str, dict] = {
                         "an owner-occupied product. Co-op boards and condo associations can "
                         "limit junior liens or investor occupancy. Those rules are part of "
                         "the file."
+                    ),
+                ],
+            },
+            {
+                "h2": "Queens multi-family and apartment loans",
+                "body": [
+                    (
+                        "Queens apartment loans cover more than one building type. A 2–4 unit "
+                        "house, a small apartment building that still fits 1–4 unit programs, "
+                        "and a condo or co-op apartment are different files. Flushing and "
+                        "Astoria both have mixed owner-plus-rental buildings, so occupancy, "
+                        "unit count, and any co-op or condo rules come before a purchase, "
+                        "refinance, HELOC, or DSCR path is discussed."
+                    ),
+                ],
+            },
+            {
+                "h2": "Queens cash-out HELOC options",
+                "body": [
+                    (
+                        [
+                            "Queens owners asking about a cash-out HELOC usually want "
+                            "equity without automatically replacing the first mortgage. "
+                            "A revolving HELOC is typically a second lien. A ",
+                            a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
+                            " replaces the first loan and its rate. Flushing, Astoria, and "
+                            "Bayside owners often compare those two structures after remaining "
+                            "equity, occupancy, and building rules are known.",
+                        ]
+                    ),
+                ],
+            },
+            {
+                "h2": "Queens self-employed and 1099 Non-QM mortgages",
+                "body": [
+                    (
+                        "A Queens self-employed or 1099 Non-QM mortgage is usually a file "
+                        "whose tax returns do not show full cash flow. "
+                        "Bank-statement or other Non-QM documentation may be reviewed where "
+                        "eligible. Credit, equity, occupancy, and the property still have to "
+                        "meet the program. This is a documentation path, not a skip of "
+                        "underwriting."
                     ),
                 ],
             },
@@ -337,6 +380,7 @@ MARKETS: dict[str, dict] = {
             "/guides/self-employed-heloc-brooklyn-ny",
             "/guides/dscr-rental-property-loans-ny-nj-fl",
             "/guides/heloc-vs-cash-out-refinance-brooklyn",
+            "/guides/bank-statement-non-qm-mortgages-ny-nj-fl",
         ],
         "related_markets": [
             "/brooklyn",
@@ -364,22 +408,24 @@ MARKETS: dict[str, dict] = {
         "path": "/markets/nassau-county-long-island-ny",
         "nav_label": "Nassau County & Long Island, NY",
         "hub_blurb": (
-            "Suburban home equity context for Hicksville, the Five Towns, Great Neck, "
-            "Plainview, and Syosset."
+            "Long Island home equity and HELOC options for Hicksville, the Five Towns, "
+            "Great Neck, Plainview, and Syosset."
         ),
-        "title": "Nassau County Home Equity & $1 Million House Financing | HomeWorth",
+        "title": "Long Island Home Equity & HELOC Options | Nassau County | HomeWorth",
         "description": (
-            "Nassau County and Long Island home equity context, including how buyers review "
-            "a $1 million house: down payment, conforming versus jumbo limits, property "
-            "taxes, HELOC or bridge equity, and bank-statement options."
+            "Long Island home equity and HELOC options in Nassau County, including how "
+            "owners review remaining equity, a second-lien line, and how buyers review a "
+            "$1 million house: down payment, conforming versus jumbo limits, property "
+            "taxes, and bank-statement options."
         ),
-        "h1": "Nassau County and Long Island home equity from Hicksville to the Five Towns",
+        "h1": "Long Island home equity and HELOC options from Nassau County to the Five Towns",
         "eyebrow": "Nassau County · Long Island · HomeWorth",
-        "kicker": "Hicksville · Five Towns · Great Neck · Plainview · Syosset",
+        "kicker": "Long Island home equity · HELOC · Hicksville · Five Towns · Great Neck",
         "hero_lead": (
-            "Nassau County housing is mostly one-family suburban stock, with higher-value "
-            "pockets in Great Neck and the Five Towns and more mid-island houses in "
-            "Hicksville, Plainview, and Syosset."
+            "Long Island home equity reviews in Nassau County usually start with a one-family "
+            "suburban house, a long-held first mortgage, and whether a HELOC can sit behind "
+            "that loan. Higher-value pockets sit in Great Neck and the Five Towns, with more "
+            "mid-island houses in Hicksville, Plainview, and Syosset."
         ),
         "glance": {
             "place": "Hicksville, Five Towns, Great Neck, Plainview, Syosset",
@@ -389,15 +435,15 @@ MARKETS: dict[str, dict] = {
         "intro": [
             (
                 [
-                    "Long Island owners often have a long-held first mortgage, a one-family "
-                    "house, and equity built through paydown and appreciation. The common "
-                    "question is whether to open a ",
+                    "Long Island home equity questions often start with a long-held first "
+                    "mortgage, a one-family house, and equity built through paydown and "
+                    "appreciation. The common question is whether to open a ",
                     a("HELOC", "/brooklyn/heloc"),
                     " behind that loan or to replace the "
                     "first mortgage with a ",
                     a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
                     ". Rate, remaining term, and the "
-                    "cash need decide which structure is worth reviewing.",
+                    "cash need decide which Long Island HELOC or refinance structure is worth reviewing.",
                 ]
             ),
             (
@@ -827,8 +873,8 @@ MARKETS: dict[str, dict] = {
                 [
                     "Some owners live in the unit. Others hold it as a rental, a seasonal "
                     "home, or a vacant investment. Occupancy has to be stated plainly. A "
-                    "primary-residence HELOC, an ",
-                    a("investment-property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    "primary-residence HELOC, a ",
+                    a("Florida investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
                     ", and a ",
                     a("DSCR", "/guides/dscr-rental-property-loans-ny-nj-fl"),
                     " first "
@@ -999,8 +1045,8 @@ MARKETS: dict[str, dict] = {
                 [
                     "Owners who live in the house may compare a HELOC with a ",
                     a("cash-out refinance", "/guides/heloc-vs-cash-out-refinance-brooklyn"),
-                    ". Investors who already have a first mortgage may look at an ",
-                    a("investment-property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
+                    ". Investors who already have a first mortgage may look at a ",
+                    a("non-owner-occupied investment property HELOC", "/guides/investment-property-heloc-vacant-or-rented"),
                     ". Investors buying or replacing a first loan may "
                     "look at ",
                     a("DSCR rental property loans", "/guides/dscr-rental-property-loans-ny-nj-fl"),
